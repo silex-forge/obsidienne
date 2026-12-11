@@ -3,6 +3,27 @@
 Chaque version a son entrée, la plus récente en tête. Format :
 `## X.Y.Z — AAAA-MM-JJ · « titre »`.
 
+## 0.1.2 — 2026-12-11 · « Aucun survivant »
+
+Mutations du jalon O.1 : les 47 survivants de `cargo mutants` (410 mutants
+sur `obsidienne-crypto` et `obsidienne-format`) tués par des tests, sauf deux
+mutants équivalents justifiés.
+
+- Plafonds du format éprouvés à la borne et à la borne + 1 : titre,
+  identifiant, étiquettes, mot de passe, notes, champs, valeur, graine TOTP,
+  4 096 entrées, clair d'une entrée (64 Kio) et du catalogue (4 Mio).
+- Mémoire : la réservation des enregistrements suit ce que le reste du
+  catalogue peut contenir, et un catalogue valide réserve exactement ses
+  enregistrements, sans réallocation ; taille minimale d'un enregistrement
+  écrite comme une constante documentée (152 octets).
+- Effacement des textes de métadonnées à la libération prouvé (allocateur de
+  test) ; `Debug` et `Display` des secrets et des erreurs vérifiés à
+  l'identique.
+- Noms des fichiers d'entrée, disposition de l'état anti-retour (48 octets)
+  vérifiés octet pour octet.
+- Mutants équivalents : `|` remplacé par `^` sur des drapeaux à bits
+  disjoints (`head.rs`, deux occurrences), même valeur.
+
 ## 0.1.1 — 2026-12-11 · « Premier éclat »
 
 Premier code du jalon O.1, sur l'hôte, et décisions du contrôleur versées.

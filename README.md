@@ -9,7 +9,7 @@ L'obsidienne est un verre volcanique noir et opaque, au tranchant le plus
 fin : on y voit son reflet, jamais à travers. Une application qui s'adresse au
 coffre voit sa demande aboutir ; elle ne voit jamais le coffre.
 
-**État : 0.1.1 — jalon O.1 en cours, sur l'hôte.** Ce dépôt contient la
+**État : 0.1.2 — jalon O.1 en cours, sur l'hôte.** Ce dépôt contient la
 conception (modèle de menace, architecture, cryptographie), la spécification
 du format du coffre, les questions ouvertes, le plan des jalons, et le premier
 code : `obsidienne-crypto` (les primitives auditées ou épinglées, derrière une

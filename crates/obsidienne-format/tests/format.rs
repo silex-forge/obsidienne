@@ -746,6 +746,12 @@ fn rollback_table() {
         Some(FormatError::CounterMissing)
     );
     let r2 = check_rollback(Some(&r1), &g2).unwrap();
+    assert_eq!((r1.generation(), r2.generation()), (1, 2));
+    // Disposition rangée : LE64(génération) ‖ SHA-256(head) ‖ 8 octets nuls.
+    let stored = r2.to_bytes();
+    assert_eq!(stored[..8], 2u64.to_le_bytes());
+    assert_eq!(stored[8..40], obsidienne_crypto::digest::sha256(&g2));
+    assert_eq!(stored[40..], [0; 8]);
     assert_eq!(
         check_rollback(Some(&r2), &g1).err(),
         Some(FormatError::Rollback)
@@ -769,5 +775,216 @@ fn rollback_table() {
     assert_eq!(
         RollbackRecord::from_bytes(&bad).err(),
         Some(FormatError::Reserved)
+    );
+}
+
+// ---------------------------------------------------------------- bornes des chiffrés
+
+/// Longueur d'un chiffré remplissé à la borne (accepté jusqu'à l'AEAD) et à
+/// la borne + 1 granule (refusé avant).
+#[test]
+#[cfg_attr(miri, ignore = "AEAD sur 4 Mio : trop lent sous Miri")]
+fn sealed_lengths_at_the_bounds() {
+    let mut rng = TestRng(40);
+    let (_, good, files) = ordinary(&mut rng);
+    let opened = head::open(&good, &vsk(), None).unwrap();
+    let rec = opened.catalogue.records[0].clone();
+    let uuid = opened.header.vault_uuid;
+    for (plain, expected) in [
+        (64 * 1024, FormatError::Authentication),
+        (64 * 1024 + 256, FormatError::BadLength),
+    ] {
+        let mut file = files[0][..84].to_vec();
+        file[80..84].copy_from_slice(&(plain as u32 + 16).to_le_bytes());
+        file.resize(84 + plain + 16, 0);
+        let mut r = rec.clone();
+        r.digest = obsidienne_crypto::digest::sha256(&file);
+        let got = entry::open_entry(&file, &uuid, &r, &opened.keys.wrap, &mut Budget::new());
+        assert_eq!(got.err(), Some(expected), "entrée, clair de {plain}");
+    }
+    for (plain, expected) in [
+        (4 * 1024 * 1024, FormatError::Authentication),
+        (4 * 1024 * 1024 + 256, FormatError::BadLength),
+    ] {
+        let mut head_bytes = good[..252].to_vec();
+        head_bytes[248..252].copy_from_slice(&(plain as u32 + 16).to_le_bytes());
+        head_bytes.resize(252 + plain + 16, 0);
+        assert_eq!(
+            head::open(&head_bytes, &vsk(), None).err(),
+            Some(expected),
+            "catalogue, clair de {plain}"
+        );
+    }
+}
+
+// ---------------------------------------------------------------- plafonds
+
+fn login_with(meta: Meta) -> Catalogue {
+    let mut rng = TestRng(50);
+    let wrap = Key32::from_bytes([9; 32]);
+    let (mut rec, _) = record(1, &mut rng, &wrap, &[5; 16]);
+    rec.meta = meta;
+    Catalogue {
+        settings: Settings::DEFAULT,
+        records: vec![rec],
+    }
+}
+
+fn meta_titled(title: &str) -> Meta {
+    Meta {
+        title: text(title),
+        username: None,
+        links: vec![],
+        tags: vec![],
+    }
+}
+
+/// Chaque plafond du format §2.3, à la borne (accepté) et à la borne + 1.
+#[test]
+fn limits_at_bound_and_bound_plus_one() {
+    let enc = |m: Meta| catalogue::encode(&login_with(m)).err();
+    // Titre et identifiant : 256 octets.
+    assert_eq!(enc(meta_titled(&"t".repeat(256))), None);
+    assert_eq!(
+        enc(meta_titled(&"t".repeat(257))),
+        Some(FormatError::TooLong)
+    );
+    let mut m = meta_titled("t");
+    m.username = Some(text(&"u".repeat(256)));
+    assert_eq!(enc(m.clone()), None);
+    m.username = Some(text(&"u".repeat(257)));
+    assert_eq!(enc(m), Some(FormatError::TooLong));
+    // Étiquettes : 16 de 64 octets.
+    let mut m = meta_titled("t");
+    m.tags = (0..16)
+        .map(|i| text(&format!("{i:02}{}", "x".repeat(62))))
+        .collect();
+    assert_eq!(enc(m.clone()), None);
+    m.tags.push(text("zz"));
+    assert_eq!(enc(m), Some(FormatError::TooMany));
+    let mut m = meta_titled("t");
+    m.tags = vec![text(&"x".repeat(65))];
+    assert_eq!(enc(m), Some(FormatError::TooLong));
+
+    let body = |b: EntryBody| entry::encode_body(&b).err();
+    let secret = |n: usize| SecretBytes::copy_of(&vec![b'a'; n]);
+    assert_eq!(
+        body(EntryBody {
+            password: Some(secret(1024)),
+            ..EntryBody::default()
+        }),
+        None
+    );
+    assert_eq!(
+        body(EntryBody {
+            notes: Some(secret(32 * 1024)),
+            ..EntryBody::default()
+        }),
+        None
+    );
+    assert_eq!(
+        body(EntryBody {
+            notes: Some(secret(32 * 1024 + 1)),
+            ..EntryBody::default()
+        }),
+        Some(FormatError::TooLong)
+    );
+    let field = |i: usize, name_len: usize, value_len: usize| Field {
+        name: text(&format!("{i:02}{}", "n".repeat(name_len - 2))),
+        hidden: false,
+        value: secret(value_len),
+    };
+    let fields = |n: usize| (0..n).map(|i| field(i, 64, 1024)).collect::<Vec<_>>();
+    assert_eq!(
+        body(EntryBody {
+            fields: fields(32),
+            ..EntryBody::default()
+        }),
+        None
+    );
+    assert_eq!(
+        body(EntryBody {
+            fields: fields(33),
+            ..EntryBody::default()
+        }),
+        Some(FormatError::TooMany)
+    );
+    assert_eq!(
+        body(EntryBody {
+            fields: vec![field(0, 65, 1)],
+            ..EntryBody::default()
+        }),
+        Some(FormatError::TooLong)
+    );
+    assert_eq!(
+        body(EntryBody {
+            fields: vec![field(0, 8, 1025)],
+            ..EntryBody::default()
+        }),
+        Some(FormatError::TooLong)
+    );
+    let totp = |len: usize| EntryBody {
+        totp: Some(Totp {
+            algorithm: TotpAlgorithm::Sha1,
+            digits: 8,
+            period: 300,
+            secret: secret(len),
+        }),
+        ..EntryBody::default()
+    };
+    assert_eq!(body(totp(64)), None);
+    assert_eq!(body(totp(1)), None);
+    assert_eq!(body(totp(0)), Some(FormatError::BadTotp));
+}
+
+#[test]
+#[cfg_attr(miri, ignore = "4 096 enregistrements : trop lent sous Miri")]
+fn entries_up_to_4096() {
+    let mut rng = TestRng(51);
+    let wrap = Key32::from_bytes([9; 32]);
+    let (base, _) = record(1, &mut rng, &wrap, &[5; 16]);
+    let records: Vec<Record> = (0..4096u16)
+        .map(|i| {
+            let mut r = base.clone();
+            r.id = [0; 16];
+            r.id[14..16].copy_from_slice(&(i + 1).to_be_bytes());
+            r
+        })
+        .collect();
+    let mut cat = Catalogue {
+        settings: Settings::DEFAULT,
+        records,
+    };
+    assert!(catalogue::encode(&cat).is_ok());
+    let mut extra = base.clone();
+    extra.id = [0xff; 16];
+    cat.records.push(extra);
+    assert_eq!(catalogue::encode(&cat).err(), Some(FormatError::TooMany));
+}
+
+#[test]
+fn debug_and_display_hide_nothing_they_should_not() {
+    let t = text("titre confidentiel");
+    let shown = format!("{t:?}");
+    assert_eq!(shown, "Text(18 octets)");
+    assert_eq!(FormatError::BadMagic.to_string(), "BadMagic");
+    assert_eq!(
+        FormatError::Crypto(obsidienne_crypto::CryptoError::Random).to_string(),
+        "Crypto(Random)"
+    );
+}
+
+#[test]
+fn entry_file_names() {
+    let mut id = [0u8; 16];
+    id[0] = 0xab;
+    id[15] = 0x01;
+    assert_eq!(
+        entry::file_name(&id, 0x2a),
+        "e/ab000000000000000000000000000001-000000000000002a"
+    );
+    assert_eq!(
+        entry::file_name(&[0xff; 16], u64::MAX),
+        "e/ffffffffffffffffffffffffffffffff-ffffffffffffffff"
     );
 }

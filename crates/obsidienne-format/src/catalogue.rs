@@ -138,8 +138,10 @@ const TAG_USERNAME: u16 = 2;
 const TAG_LINKS: u16 = 3;
 const TAG_TAGS: u16 = 4;
 /// Taille minimale d'un enregistrement (métadonnées vides) : borne la
-/// réservation avant lecture.
-const MIN_RECORD: usize = 16 + 8 + 32 + 24 + 48 + 4 + 8 + 8 + 4;
+/// réservation avant lecture. Identifiant 16, version 8, empreinte 32,
+/// nonce 24, enveloppe 48, genre et drapeaux 4, dates 8 + 8, longueur des
+/// métadonnées 4 (test `bornes_allocation::reservation_suivant_le_reste`).
+const MIN_RECORD: usize = 152;
 
 /// Encode le corps du catalogue (non remplissé).
 ///

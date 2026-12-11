@@ -73,6 +73,26 @@ fn le_compteur_voit_les_allocations() {
     assert!(total >= 10_000);
 }
 
+/// La réservation des enregistrements suit ce que le reste du catalogue
+/// peut contenir (152 octets au moins par enregistrement), pas le nombre
+/// annoncé.
+#[test]
+fn reservation_suivant_le_reste() {
+    const MIN_RECORD: usize = 152;
+    for records in [1usize, 3, 10] {
+        // Un octet de moins que `records` enregistrements minimaux : la
+        // réservation est de `records - 1` enregistrements.
+        let mut bytes = vec![0u8; 12 + records * MIN_RECORD - 1];
+        bytes[..4].copy_from_slice(&300u32.to_le_bytes());
+        bytes[8..12].copy_from_slice(&4096u32.to_le_bytes());
+        let (largest, _) = allocations(|| {
+            assert!(catalogue::decode(&bytes, &mut Budget::new()).is_err());
+        });
+        let bound = (records - 1) * size_of::<obsidienne_format::Record>();
+        assert!(largest <= bound.max(256), "{records} : {largest} > {bound}");
+    }
+}
+
 #[test]
 fn catalogue_annonce_4_gio() {
     for n in HUGE.into_iter().chain([4096, 4095]) {
@@ -136,4 +156,24 @@ fn remplissage_et_entete_annoncent_4_gio() {
             assert_eq!(head::read_header(&h).err(), Some(FormatError::BadLength));
         });
     }
+}
+
+/// Un catalogue valide de `n` enregistrements réserve exactement `n`
+/// enregistrements d'un coup : pas de réallocation par doublement.
+#[test]
+fn reservation_exacte_pour_un_catalogue_valide() {
+    let mut rng = obsidienne_fuzz::rng::Rng::new(7);
+    let mut records: Vec<_> = (0..10)
+        .map(|_| obsidienne_fuzz::generate::record(&mut rng))
+        .collect();
+    records.sort_by_key(|r| r.id);
+    let cat = obsidienne_format::Catalogue {
+        settings: obsidienne_format::Settings::DEFAULT,
+        records,
+    };
+    let bytes = catalogue::encode(&cat).unwrap().expose().to_vec();
+    let (largest, _) = allocations(|| {
+        assert!(catalogue::decode(&bytes, &mut Budget::new()).is_ok());
+    });
+    assert_eq!(largest, 10 * size_of::<obsidienne_format::Record>());
 }
