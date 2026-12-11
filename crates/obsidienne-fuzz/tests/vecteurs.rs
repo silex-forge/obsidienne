@@ -13,8 +13,8 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use obsidienne_crypto::{KdfParams, argon, hkdf_sha512};
 use obsidienne_fuzz::fixtures;
+use onyx_crypto::{Domain, KdfParams, argon, hkdf_sha512};
 
 fn folder() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/vecteurs")
@@ -47,7 +47,10 @@ fn hkdf_comme_openssl() {
     let cases = blocks("hkdf.txt");
     assert_eq!(cases.len(), 8);
     for b in cases {
-        let okm = hkdf_sha512(&hex(&b["sel"]), &[&hex(&b["ikm"])], &[&hex(&b["info"])]).unwrap();
+        // Le domaine d'Onyx est l'`info` entière du vecteur.
+        let info: &'static [u8] = Vec::leak(hex(&b["info"]));
+        let okm =
+            hkdf_sha512(&Domain::new(info), &hex(&b["sel"]), &[&hex(&b["ikm"])], &[]).unwrap();
         assert_eq!(
             okm.expose().as_slice(),
             hex(&b["okm"]).as_slice(),
@@ -123,7 +126,7 @@ fn coffres_lus_par_un_lecteur_independant() {
             .as_ref()
             .map(|r| argon::argon2id(&r.params, fixtures::PASSPHRASE, &r.salt).unwrap());
         let vwk =
-            obsidienne_crypto::keys::vwk(&v.vsk, &header.vault_uuid, header.flags(), r.as_ref())
+            obsidienne_format::keys::vwk(&v.vsk, &header.vault_uuid, header.flags(), r.as_ref())
                 .unwrap();
         let opened = head::open(&v.head, &v.vsk, v.passphrase).unwrap();
         assert_eq!(get("vwk"), vec![vwk.expose().to_vec()], "{name}");

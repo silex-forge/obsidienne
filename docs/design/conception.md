@@ -639,8 +639,8 @@ graine fixe dans les tests.
 
 | Crate (prévue) | Jalon | Contenu |
 |---|---|---|
-| `obsidienne-crypto` | O.1 | enveloppes fines des primitives, types secrets, hiérarchie de clés |
-| `obsidienne-format` | O.1 | encodage canonique, `head`, catalogue, entrées, export, anti-retour |
+| `onyx-crypto` | O.1 | Onyx (D29) : enveloppes sûres des primitives, types secrets ; rien du coffre |
+| `obsidienne-format` | O.1 | hiérarchie de clés du coffre, encodage canonique, `head`, catalogue, entrées, export, anti-retour |
 | `obsidienne-fuzz` | O.1 | hôte, non publiée : propriétés, fuzzing maison, vecteurs, attaques |
 | `obsidienne-core` | O.2 | moteur : automate, entrées, tickets, stockage abstrait, coupures |
 | `obsidienne-gen` | O.2 | générateur de mots de passe et de phrases, listes de mots |
@@ -688,6 +688,38 @@ d'elle-même ; changer une crate ou le format demande de réengendrer les
 vecteurs hors du dépôt. Constat : `cpufeatures` tire `libc` (déclarations FFI
 du C du système) seulement pour aarch64 et loongarch sous Linux, Android et
 Apple — aucune des cibles construites ; à surveiller si Silex vise aarch64.
+
+### D29 — La cryptographie est commune : Onyx
+
+**Décision** (décidé par l'utilisateur le 2026-12-11 : « Les bibli crypto
+serviront pour tout le système ») : la couche cryptographique écrite à O.1
+est la crate `onyx-crypto`, qui deviendra le projet commun **Onyx**, dont
+dépendront Obsidienne, les comptes (`accountd`), Géode (signatures, hachage),
+Ardoise (chiffrement par utilisateur), puis TLS et SSH. Elle vit dans ce dépôt
+jusqu'à la fin d'O.1, puis sera extraite telle quelle dans son propre dépôt.
+Son interface ne sait rien du coffre : la hiérarchie de clés (`keys`), les
+étiquettes `obsidienne.*` et tout le format sont dans `obsidienne-format`.
+Ce qu'elle garantit par construction :
+
+- un nonce XChaCha20-Poly1305 (`aead::Nonce`) ne naît que de 24 octets d'aléa,
+  ne se copie ni ne se clone, et `seal` le consomme : le réutiliser ne compile
+  pas (test de documentation `compile_fail`) ;
+- toute dérivation HKDF-SHA-512 nomme un `Domain`, étiquette non vide placée
+  en tête de `info` ;
+- Argon2id refuse les paramètres sous ses planchers (64 Mio, t = 3) ;
+- les clés (`Key32`, `SecretBytes`) s'effacent à la libération, ne sont ni
+  `Clone` ni `Copy`, et leur `Debug` ne montre que leur forme ;
+- l'aléa vient d'une `RandomSource` fournie par l'appelant, qui peut refuser ;
+  chaque fonction qui en tire rend alors une erreur, jamais une valeur faible ;
+- versions épinglées, vecteurs officiels, `#![no_std]` + `alloc`,
+  `#![forbid(unsafe_code)]`, aucun code C (D28).
+
+*Raison* : un seul endroit où les primitives sont choisies, enveloppées,
+testées et un jour auditées, pour tout le système.
+*Coût* : chaque changement d'interface touche tous les clients ; les
+étiquettes de domaine et la forme de `info` sont figées par les vecteurs des
+coffres. Le changement de 0.1.4 laisse le format octet pour octet identique
+(les coffres de test n'ont pas changé).
 
 ## 12. Interfaces attendues des autres projets
 

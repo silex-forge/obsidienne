@@ -3,10 +3,10 @@
 //! chiffré. Ordre des vérifications fixé : tout ce qui est en clair est
 //! vérifié avant le moindre Argon2id ou déchiffrement (V18).
 
+use crate::keys::{self, VaultKeys};
 use alloc::vec::Vec;
-use obsidienne_crypto::aead::{self, NONCE_LEN};
-use obsidienne_crypto::keys::{self, VaultKeys};
-use obsidienne_crypto::{CryptoError, KdfParams, Key32, RandomSource, argon};
+use onyx_crypto::aead::{self, NONCE_LEN};
+use onyx_crypto::{CryptoError, KdfParams, Key32, RandomSource, argon};
 
 use crate::catalogue::{self, Catalogue};
 use crate::entry::{check_sealed_len, nonce};
@@ -135,10 +135,11 @@ fn wrap(
     rng: &mut dyn RandomSource,
 ) -> Result<([u8; NONCE_LEN], [u8; 48]), FormatError> {
     let n = nonce(rng)?;
-    let sealed = aead::seal(key, &n, aad, vk.expose())?;
+    let bytes = *n.bytes();
+    let sealed = aead::seal(key, n, aad, vk.expose())?;
     let mut out = [0u8; 48];
     out.copy_from_slice(sealed.get(..48).ok_or(FormatError::BadLength)?);
-    Ok((n, out))
+    Ok((bytes, out))
 }
 
 fn unwrap(
@@ -349,12 +350,12 @@ pub fn seal(
     out.extend_from_slice(&rn);
     out.extend_from_slice(&rs);
     let cat_nonce = nonce(rng)?;
-    out.extend_from_slice(&cat_nonce);
+    out.extend_from_slice(cat_nonce.bytes());
     put_u32(
         &mut out,
         u32_len(plain.len().saturating_add(aead::TAG_LEN))?,
     );
-    let sealed = aead::seal(k_cat, &cat_nonce, &out, plain.expose())?;
+    let sealed = aead::seal(k_cat, cat_nonce, &out, plain.expose())?;
     out.extend_from_slice(&sealed);
     parse(&out)?;
     Ok(out)

@@ -4,9 +4,9 @@
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
-use obsidienne_crypto::aead::{self, NONCE_LEN, TAG_LEN};
-use obsidienne_crypto::digest::{ct_eq, sha256};
-use obsidienne_crypto::{Key32, RandomSource, SecretBytes};
+use onyx_crypto::aead::{self, NONCE_LEN, TAG_LEN};
+use onyx_crypto::digest::{ct_eq, sha256};
+use onyx_crypto::{Key32, RandomSource, SecretBytes};
 use zeroize::Zeroizing;
 
 use crate::catalogue::{EntryId, Kind, Record};
@@ -296,10 +296,11 @@ pub fn wrap_entry_key(
     rng: &mut dyn RandomSource,
 ) -> Result<([u8; NONCE_LEN], [u8; 48]), FormatError> {
     let nonce = nonce(rng)?;
-    let sealed = aead::seal(wrap, &nonce, &ek_aad(vault_uuid, id, version), ek.expose())?;
+    let bytes = *nonce.bytes();
+    let sealed = aead::seal(wrap, nonce, &ek_aad(vault_uuid, id, version), ek.expose())?;
     let mut out = [0u8; 48];
     out.copy_from_slice(sealed.get(..48).ok_or(FormatError::BadLength)?);
-    Ok((nonce, out))
+    Ok((bytes, out))
 }
 
 /// Ouvre l'enveloppe d'EK d'un enregistrement.
@@ -319,11 +320,8 @@ pub fn unwrap_entry_key(
     Ok(key)
 }
 
-pub(crate) fn nonce(rng: &mut dyn RandomSource) -> Result<[u8; NONCE_LEN], FormatError> {
-    let mut n = [0u8; NONCE_LEN];
-    rng.fill(&mut n)
-        .map_err(|_| FormatError::Crypto(obsidienne_crypto::CryptoError::Random))?;
-    Ok(n)
+pub(crate) fn nonce(rng: &mut dyn RandomSource) -> Result<aead::Nonce, FormatError> {
+    Ok(aead::Nonce::random(rng)?)
 }
 
 /// Écrit le fichier d'une entrée.
@@ -352,17 +350,12 @@ pub fn seal_entry(
     file.extend_from_slice(vault_uuid);
     file.extend_from_slice(id);
     put_u64(&mut file, version);
-    file.extend_from_slice(&nonce(rng)?);
+    let nonce = nonce(rng)?;
+    file.extend_from_slice(nonce.bytes());
     put_u32(&mut file, u32_len(plain.len().saturating_add(TAG_LEN))?);
-    let sealed = aead::seal(ek, &header_nonce(&file)?, &file, plain.expose())?;
+    let sealed = aead::seal(ek, nonce, &file, plain.expose())?;
     file.extend_from_slice(&sealed);
     Ok(file)
-}
-
-fn header_nonce(file: &[u8]) -> Result<[u8; NONCE_LEN], FormatError> {
-    let mut n = [0u8; NONCE_LEN];
-    n.copy_from_slice(file.get(56..80).ok_or(FormatError::Truncated)?);
-    Ok(n)
 }
 
 /// Ouvre le fichier d'une entrée sous l'enregistrement qui la cite :

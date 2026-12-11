@@ -3,6 +3,32 @@
 Chaque version a son entrée, la plus récente en tête. Format :
 `## X.Y.Z — AAAA-MM-JJ · « titre »`.
 
+## 0.1.4 — 2026-12-11 · « Onyx »
+
+Décision de l'utilisateur du 2026-12-11 : « Les bibli crypto serviront pour
+tout le système » (conception D29).
+
+- `obsidienne-crypto` devient `onyx-crypto`, la future couche cryptographique
+  commune de Silex (**Onyx**), à extraire telle quelle après O.1 ; son
+  interface ne sait plus rien du coffre. La hiérarchie de clés (`keys`, et les
+  étiquettes `obsidienne.*.v1`) passe dans `obsidienne-format`.
+- Nonce à usage unique par construction : `aead::Nonce` ne naît que de
+  l'aléa, n'est ni `Copy` ni `Clone`, et `seal` le consomme ; ses octets se
+  lisent avant, pour les données associées. Le réutiliser ne compile pas
+  (test de documentation `compile_fail`), pas plus que cloner une `Key32`.
+- Séparation de domaine obligatoire : `hkdf_sha512` prend un `Domain`
+  (étiquette non vide, connue à la compilation) placé en tête de `info`,
+  suivi d'au plus sept morceaux de contexte.
+- Le format est octet pour octet inchangé : les trois coffres de test et
+  `coffres-lus.txt` sont identiques. Seul le vecteur HKDF « sel vide », dont
+  `info` était vide (inexprimable désormais), a été réengendré hors du dépôt
+  avec l'étiquette `onyx.sel-vide.v1`.
+- Nouveaux tests : `interface` (nonce tiré de la source, refus sans aléa,
+  `Debug`, domaine en tête du contexte, domaine vide refusé), plafond des
+  morceaux de contexte. Mutations relancées sur les fichiers touchés (`aead`,
+  `kdf`, `keys`, `entry`, `head`) : 170 mutants, 122 tués, 46 non viables,
+  les 2 mêmes équivalents survivants.
+
 ## 0.1.3 — 2026-12-11 · « Rien que du Rust »
 
 Décision de l'utilisateur du 2026-12-11 : « bibli rust... pas de C ! » (D28).

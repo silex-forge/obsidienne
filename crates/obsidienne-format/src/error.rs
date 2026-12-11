@@ -1,7 +1,7 @@
 //! Refus du format : une variante par règle (format.md).
 
 use core::fmt;
-use obsidienne_crypto::CryptoError;
+use onyx_crypto::CryptoError;
 
 /// Refus d'un fichier ou d'une valeur du coffre.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

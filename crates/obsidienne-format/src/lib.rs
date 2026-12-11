@@ -12,6 +12,7 @@ pub mod catalogue;
 pub mod entry;
 mod error;
 pub mod head;
+pub mod keys;
 pub mod limits;
 pub mod pad;
 mod reader;

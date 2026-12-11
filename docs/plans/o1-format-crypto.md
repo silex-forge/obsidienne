@@ -18,11 +18,11 @@ Obsidienne.
   lints de l'espace de travail, cible `x86_64-unknown-none`) ; `./check.sh`
   étendu aux étapes Cargo et Miri ; `.github/workflows/ci.yml` (deux travaux :
   vérifications, Miri).
-- `crates/obsidienne-crypto` (`no_std` + `alloc`) : modules `secret`, `rng`,
-  `aead`, `kdf`, `argon`, `digest`, `keys`.
+- `crates/onyx-crypto` (`no_std` + `alloc`, future Onyx, conception D29) :
+  modules `secret`, `rng`, `aead`, `kdf`, `argon`, `digest`.
 - `crates/obsidienne-format` (`no_std` + `alloc`) : modules `error`, `limits`,
-  `budget`, `reader`, `writer`, `text`, `pad`, `head`, `catalogue`, `entry`,
-  `rollback`.
+  `budget`, `reader`, `writer`, `text`, `pad`, `keys`, `head`, `catalogue`,
+  `entry`, `rollback`.
 - `crates/obsidienne-fuzz` (hôte, `std`, non publiée) : générateur à graine
   fixe, allocateur de test qui compte, binaire `obsidienne-fuzz` (cibles),
   binaire `obsidienne-vecteurs` (imprime les valeurs à recouper) ; tests
@@ -37,7 +37,7 @@ Obsidienne.
 ## Signatures (indicatives, figées par les tests)
 
 ```rust
-// obsidienne-crypto
+// onyx-crypto
 pub struct Key32(/* [u8; 32], effacée à la libération, ni Clone ni Debug lisible */);
 impl Key32 {
     pub fn from_bytes(bytes: [u8; 32]) -> Self;
@@ -49,26 +49,33 @@ pub trait RandomSource { fn fill(&mut self, out: &mut [u8]) -> Result<(), Random
 
 pub const NONCE_LEN: usize = 24;
 pub const TAG_LEN: usize = 16;
-pub fn seal(key: &Key32, nonce: &[u8; NONCE_LEN], aad: &[u8], plain: &[u8]) -> Result<Vec<u8>, CryptoError>;
+pub struct Nonce(/* 24 octets d'aléa, ni Copy ni Clone */);
+impl Nonce {
+    pub fn random(rng: &mut dyn RandomSource) -> Result<Self, CryptoError>;
+    pub fn bytes(&self) -> &[u8; NONCE_LEN];
+}
+pub fn seal(key: &Key32, nonce: Nonce, aad: &[u8], plain: &[u8]) -> Result<Vec<u8>, CryptoError>;
 pub fn open(key: &Key32, nonce: &[u8; NONCE_LEN], aad: &[u8], sealed: &[u8]) -> Result<SecretBytes, CryptoError>;
 
-pub fn hkdf_sha512(salt: &[u8], ikm: &[&[u8]], info: &[&[u8]]) -> Result<Key32, CryptoError>;
+pub struct Domain(/* &'static [u8] non vide */);
+impl Domain { pub const fn new(label: &'static [u8]) -> Self; }
+// info = étiquette du domaine ‖ context (au plus 7 morceaux)
+pub fn hkdf_sha512(domain: &Domain, salt: &[u8], ikm: &[&[u8]], context: &[&[u8]]) -> Result<Key32, CryptoError>;
 pub struct KdfParams { /* m_kib, t, p validés */ }
 impl KdfParams {
     pub const DEFAULT: KdfParams;                 // 256 Mio, t = 3, p = 4
-    pub fn new(m_kib: u32, t: u32, p: u32) -> Result<Self, CryptoError>; // bornes du format §2.3
+    pub fn new(m_kib: u32, t: u32, p: u32) -> Result<Self, CryptoError>; // bornes d'Onyx = format §2.3
 }
 pub fn argon2id(params: &KdfParams, passphrase: &[u8], salt: &[u8; 16]) -> Result<Key32, CryptoError>;
 pub fn sha256(data: &[u8]) -> [u8; 32];
 pub fn ct_eq(a: &[u8], b: &[u8]) -> bool;
 
-pub mod keys {
+// obsidienne-format
+pub mod keys {   // domaines obsidienne.*.v1 (format §3)
     pub fn vwk(vsk: &Key32, vault_uuid: &[u8; 16], flags: u16, reinforced: Option<&Key32>) -> Result<Key32, CryptoError>;
     pub struct VaultKeys { pub catalogue: Key32, pub wrap: Key32 }
     pub fn derive(vk: &Key32, vault_uuid: &[u8; 16]) -> Result<VaultKeys, CryptoError>;
 }
-
-// obsidienne-format
 pub enum FormatError { BadMagic, UnsupportedVersion, UnknownFlags, Reserved, BadGeneration,
     KdfParams, BadLength, Truncated, TrailingBytes, Authentication, BadPadding, UnknownSection,
     Order, Missing, BadText, BadLink, BadOrigin, BadVersion, UnknownKind, BadTime, TooMany,
@@ -187,7 +194,7 @@ pub fn check_rollback(stored: Option<&RollbackRecord>, head: &[u8]) -> Result<Ro
 
 Porte de qualité verte, Miri compris ; une heure de fuzzing par cible sans
 plantage, nombres de cas consignés ici ; `cargo mutants` sur
-`obsidienne-format` et `obsidienne-crypto` sans survivant (ou chaque
+`obsidienne-format` et `onyx-crypto` sans survivant (ou chaque
 survivant justifié ici) ; vérification croisée par vecteurs verte ; mesures
 consignées : Argon2id à 64 et 256 Mio sur l'hôte (durée, crête mémoire),
 ouverture d'un coffre de 1 000 entrées sans Argon2id.

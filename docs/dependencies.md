@@ -1,7 +1,7 @@
 # Dépendances à l'exécution
 
 Obsidienne n'écrit aucune primitive cryptographique (conception D10). Les
-bibliothèques `obsidienne-crypto` et `obsidienne-format` tirent les seules
+bibliothèques `onyx-crypto` et `obsidienne-format` tirent les seules
 crates ci-dessous, toutes `#![no_std]`, épinglées à la version exacte dans
 le `Cargo.toml` de l'espace de travail ; `Cargo.lock` est versionné. L'état
 d'audit de chaque primitive est détaillé dans

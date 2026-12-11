@@ -190,7 +190,7 @@ Détail :
    ni compilés ni appelés par le projet (D28) : les tests Rust relisent leurs
    sorties versées.
 3. Surface étroite : chaque crate n'est appelée que depuis un module
-   d'`obsidienne-crypto` ; la changer ne touche que ce module.
+   d'`onyx-crypto` ; la changer ne touche que ce module.
 4. Versions figées par `Cargo.lock`, options par défaut retirées, liste dans
    `docs/dependencies.md` au commit qui introduit chaque crate.
 
@@ -405,7 +405,7 @@ hexadécimal), **marqués comme vecteurs de test** : aucune clé ni aucun mot de
 passe réel, des valeurs de démonstration tirées d'un générateur à graine fixe.
 Les vecteurs officiels des primitives (RFC 8439, RFC 5869 A.1 à A.3,
 RFC 9106 §5.3, brouillon XChaCha A.3.1) sont dans les tests de
-`obsidienne-crypto`.
+`onyx-crypto`.
 
 | Fichier | Contenu | Produit par | Relu par |
 |---|---|---|---|

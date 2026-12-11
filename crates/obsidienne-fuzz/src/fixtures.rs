@@ -2,10 +2,10 @@
 //! avec clé de récupération. Tout ce qu'ils contiennent — clés, phrase, mots
 //! de passe, titres — est un **vecteur de test**, jamais un secret.
 
-use obsidienne_crypto::{KdfParams, Key32, SecretBytes};
 use obsidienne_format::{
     Catalogue, EntryBody, FormatError, Kind, Link, Meta, Record, Settings, Text, entry, head,
 };
+use onyx_crypto::{KdfParams, Key32, SecretBytes};
 
 use crate::rng::Rng;
 
@@ -130,7 +130,7 @@ fn entries(
         records.push(Record {
             id,
             version: 1,
-            digest: obsidienne_crypto::digest::sha256(&file),
+            digest: onyx_crypto::digest::sha256(&file),
             ek_nonce,
             ek_sealed,
             kind,
@@ -170,7 +170,7 @@ pub fn build(name: &'static str) -> Result<TestVault, FormatError> {
     };
     let created = head::create(&vsk, reinforce.as_ref(), &mut rng)?;
     let uuid = created.header.vault_uuid;
-    let keys = obsidienne_crypto::keys::derive(&created.vk, &uuid)?;
+    let keys = obsidienne_format::keys::derive(&created.vk, &uuid)?;
     let (records, files) = entries(&mut rng, &uuid, &keys.wrap)?;
     let catalogue = Catalogue {
         settings: Settings::DEFAULT,

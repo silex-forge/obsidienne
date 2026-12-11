@@ -5,7 +5,7 @@
 //! qu'une source, le décodeur, et tout ce qui s'encode se décode.
 
 use alloc::vec::Vec;
-use obsidienne_crypto::SecretBytes;
+use onyx_crypto::SecretBytes;
 
 use crate::limits::{
     INACTIVITY_MAX, INACTIVITY_MIN, MAX_ENTRIES, MAX_LINKS, MAX_TAG, MAX_TAGS, MAX_TITLE,

@@ -26,7 +26,7 @@ export RUST_TEST_THREADS="${RUST_TEST_THREADS:-2}"
 MIRI_TOOLCHAIN="${MIRI_TOOLCHAIN:-nightly-2026-12-06}"
 # Crates passées sous Miri : les bibliothèques (l'outil et le banc de
 # fuzzing ne font qu'appeler leur code).
-MIRI_PACKAGES=(obsidienne-crypto obsidienne-format)
+MIRI_PACKAGES=(onyx-crypto obsidienne-format)
 
 step() { printf '\n== %s\n' "$*"; }
 
@@ -59,7 +59,7 @@ if [[ "$MODE" != "--miri-only" ]]; then
     # seule une construction pour une cible sans `std` prouve que les
     # bibliothèques restent `no_std` + `alloc`.
     step "construction no_std (x86_64-unknown-none)"
-    for lib in obsidienne-crypto obsidienne-format; do
+    for lib in onyx-crypto obsidienne-format; do
         cargo build --quiet -p "$lib" --target x86_64-unknown-none
     done
 

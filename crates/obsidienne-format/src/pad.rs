@@ -2,7 +2,7 @@
 //! `max(256, ⌈(4 + n) / 256⌉ × 256)` exactement.
 
 use alloc::vec::Vec;
-use obsidienne_crypto::SecretBytes;
+use onyx_crypto::SecretBytes;
 
 use crate::{FormatError, limits::PAD, writer::u32_len};
 

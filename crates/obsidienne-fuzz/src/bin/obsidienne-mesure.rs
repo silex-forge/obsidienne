@@ -8,10 +8,10 @@
 use std::process::ExitCode;
 use std::time::Instant;
 
-use obsidienne_crypto::{KdfParams, Key32, SecretBytes, argon};
 use obsidienne_format::{Budget, Catalogue, EntryBody, Settings, entry, head};
 use obsidienne_fuzz::generate;
 use obsidienne_fuzz::rng::Rng;
+use onyx_crypto::{KdfParams, Key32, SecretBytes, argon};
 
 fn argon2(m_kib: u32) -> Result<String, String> {
     let params = KdfParams::new(m_kib, 3, 4).map_err(|e| format!("{e:?}"))?;
@@ -44,7 +44,7 @@ fn opening(n: usize) -> Result<String, String> {
     let vsk = Key32::from_bytes([3; 32]);
     let created = head::create(&vsk, None, &mut rng).map_err(err)?;
     let uuid = created.header.vault_uuid;
-    let keys = obsidienne_crypto::keys::derive(&created.vk, &uuid).map_err(err)?;
+    let keys = obsidienne_format::keys::derive(&created.vk, &uuid).map_err(err)?;
     let mut records = Vec::with_capacity(n);
     let mut files = Vec::with_capacity(n);
     for _ in 0..n {
@@ -60,7 +60,7 @@ fn opening(n: usize) -> Result<String, String> {
         let (nonce, sealed) =
             entry::wrap_entry_key(&keys.wrap, &uuid, &rec.id, rec.version, &ek, &mut rng)
                 .map_err(err)?;
-        rec.digest = obsidienne_crypto::digest::sha256(&file);
+        rec.digest = onyx_crypto::digest::sha256(&file);
         rec.ek_nonce = nonce;
         rec.ek_sealed = sealed;
         records.push(rec);
