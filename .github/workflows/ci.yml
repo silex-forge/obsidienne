@@ -1,0 +1,31 @@
+# Intégration continue d'Obsidienne : les mêmes étapes que ./check.sh. En
+# 0.1.0, seuls les documents existent ; les travaux Cargo et Miri arrivent
+# avec le jalon O.1.
+name: CI
+
+# Pas de déclencheur sur les tags : un tag ne se pose que sur un SHA déjà
+# vert de main.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Une exécution remplacée par une plus récente sur la même référence est
+# annulée.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: documents, versions, contenus interdits
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: ./check.sh
+        run: ./check.sh

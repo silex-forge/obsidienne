@@ -1,0 +1,15 @@
+Obsidienne
+Copyright (c) les auteurs d'Obsidienne — MIT OR Apache-2.0
+(voir LICENSE-MIT et LICENSE-APACHE)
+
+Obsidienne est le coffre de mots de passe du système Silex. Ce dépôt
+contient sa conception, la spécification de son format et ses plans ; il ne
+contient encore aucun code. Il ne copie aucun code tiers. Les primitives
+cryptographiques prévues (crates RustCrypto chacha20poly1305, hkdf, sha2,
+argon2, zeroize, et subtle de dalek-cryptography, toutes MIT OR
+Apache-2.0 ou BSD-3-Clause selon la crate) seront téléchargées par Cargo et
+listées, avec version, licence, état d'audit et raison, dans
+docs/dependencies.md au commit qui les introduit. Les normes citées (RFC
+9106, RFC 5869, RFC 8439, draft-irtf-cfrg-xchacha) et les produits cités
+(KeePass, KeePassXC, Bitwarden, 1Password, pass, le trousseau d'Apple,
+Secret Service, GNOME Keyring, LastPass) le sont par référence, sans copie.

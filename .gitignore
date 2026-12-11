@@ -1,0 +1,20 @@
+# Construction Rust
+/target/
+**/*.rs.bk
+
+# Fuzzing : corpus et plantages produits localement
+/fuzz/corpus/
+/fuzz/artifacts/
+
+# Coffres, clés et exports produits par les tests (jamais de vrai secret ici)
+/tmp/
+*.key
+*.secret
+*.obsidienne
+
+# Éditeurs et système
+.idea/
+.vscode/
+*.swp
+.DS_Store
+__pycache__/
