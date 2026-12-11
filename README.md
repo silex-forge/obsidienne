@@ -9,18 +9,18 @@ L'obsidienne est un verre volcanique noir et opaque, au tranchant le plus
 fin : on y voit son reflet, jamais à travers. Une application qui s'adresse au
 coffre voit sa demande aboutir ; elle ne voit jamais le coffre.
 
-**État : 0.1.4 — jalon O.1 en cours, sur l'hôte.** Ce dépôt contient la
+**État : 0.2.0 — jalon O.1 clos, sur l'hôte.** Ce dépôt contient la
 conception (modèle de menace, architecture, cryptographie), la spécification
 du format du coffre, les questions ouvertes, le plan des jalons, et le premier
 code : `onyx-crypto` (la future couche cryptographique commune de Silex,
 **Onyx** : primitives épinglées derrière une interface sûre — nonce à usage
 unique par construction, séparation de domaine obligatoire, clés qui
 s'effacent —, vérifiées sur les vecteurs officiels, sans rien savoir du
-coffre) et
-`obsidienne-format` (le format v1 : en-tête, clé de récupération facultative,
-catalogue, entrées, remplissage, anti-retour arrière, décodage strict). Rien
-ne s'installe encore sur Silex ; le fuzzing, les mutations et Miri du jalon
-O.1 sont en cours.
+coffre) et `obsidienne-format` (le format v1 : hiérarchie de clés, en-tête,
+clé de récupération facultative, catalogue, entrées, remplissage, anti-retour
+arrière, décodage strict). Six heures de fuzzing (plus de sept milliards de
+cas) sans un défaut, aucun mutant survivant hors deux équivalents, Miri vert.
+Rien ne s'installe encore sur Silex : le moteur du coffre est le jalon O.2.
 
 ## Pourquoi c'est différent
 
@@ -106,7 +106,7 @@ entièrement sur l'hôte.
 
 | Jalon | Version | Contenu | Attend |
 |---|---|---|---|
-| [O.1](docs/plans/o1-format-crypto.md) | 0.2.0 | format v1 et cryptographie, vecteurs officiels, fuzzing | — |
+| [O.1](docs/plans/o1-format-crypto.md) | 0.2.0 | format v1 et cryptographie, vecteurs officiels, fuzzing — **clos** | — |
 | [O.2](docs/plans/o2-moteur.md) | 0.3.0 | moteur : entrées, clés par entrée, verrouillage, générateur, export et import | O.1 |
 | [O.3](docs/plans/o3-imports-totp.md) | 0.4.0 | imports KeePass (KDBX 4), Bitwarden, CSV ; TOTP | O.2 |
 | [O.4](docs/plans/o4-silex-texte.md) | 0.5.0 | `vaultd` et la commande `vault` sur Silex, en texte | Silex 3.8, 3.9 |

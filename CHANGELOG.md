@@ -3,6 +3,33 @@
 Chaque version a son entrée, la plus récente en tête. Format :
 `## X.Y.Z — AAAA-MM-JJ · « titre »`.
 
+## 0.2.0 — 2026-12-11 · « Le tranchant »
+
+Jalon O.1 clos : format v1 et cryptographie du coffre, sur l'hôte.
+
+- Une heure de fuzzing par cible, sans un plantage ni une violation de
+  propriété (graine `0x6f6273696469656e`, binaire figé à 0.1.1, format
+  inchangé depuis) : `head_header` 27,6 M de cas, `head_open` 24,3 M,
+  `catalogue_decode` 89,5 M, `entry_open` 64,0 M, `text` 4,30 G, `origin`
+  2,55 G.
+- `cargo mutants` : 410 mutants au premier passage, 47 survivants tous tués en
+  0.1.2 ; second passage 394 mutants, 2 survivants équivalents justifiés ;
+  troisième passage ciblé après Onyx, les deux mêmes.
+- Miri : 39 tests verts, un processus par test.
+- Vérification croisée par vecteurs engendrés hors du dépôt (référence C
+  d'Argon2, OpenSSL, lecteur indépendant des trois coffres) : verte.
+- Mesures sur l'hôte : Argon2id 64 Mio en 618 ms (68 Mo), 256 Mio en 2,6 s
+  (265 Mo) ; ouverture d'un coffre de 1 000 entrées en 10,2 ms (5,3 Mo), ses
+  1 000 entrées en 27,7 ms.
+- Section « Résultat » du plan O.1 : chaque critère de fin et sa preuve,
+  écarts au plan. Nouvelle question Q15 (paramètres d'Argon2id par défaut à
+  remesurer sur Silex). README : O.1 clos.
+- Correctif : les allocateurs de mesure de `bornes_allocation` et
+  `effacement` ne comptent plus que le fil qui mesure. Les autres tests,
+  lancés en parallèle, faisaient échouer `catalogue_annonce_4_gio` environ
+  une fois sur trois (constaté en préparant cette version). Dix passages
+  verts d'affilée.
+
 ## 0.1.4 — 2026-12-11 · « Onyx »
 
 Décision de l'utilisateur du 2026-12-11 : « Les bibli crypto serviront pour

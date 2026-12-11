@@ -1,4 +1,4 @@
-# Jalon O.1 — Format v1 et cryptographie du coffre, sur l'hôte (0.2.0)
+# Jalon O.1 — Format v1 et cryptographie du coffre, sur l’hôte (0.2.0, clos)
 
 Conception : D9 à D16, D24, D25 de la [conception](../design/conception.md) ;
 spécification : [format](../design/format.md) (tout).
@@ -198,3 +198,45 @@ plantage, nombres de cas consignés ici ; `cargo mutants` sur
 survivant justifié ici) ; vérification croisée par vecteurs verte ; mesures
 consignées : Argon2id à 64 et 256 Mio sur l'hôte (durée, crête mémoire),
 ouverture d'un coffre de 1 000 entrées sans Argon2id.
+
+## Résultat (0.2.0, 2026-12-11)
+
+Jalon **clos**. Chaque critère de fin, avec sa preuve :
+
+- **Porte de qualité verte, Miri compris** : `./check.sh` complet ; intégration continue verte sur chaque version (0.1.1 à 0.1.4, puis 0.2.0). Miri : 39 tests interprétés, un processus par test ; le plus lent prend 350 s sur l'hôte partagé.
+- **Une heure de fuzzing par cible, sans plantage ni violation de propriété.** Binaire figé au commit `3443f7f` (0.1.1) ; graine de base `0x6f6273696469656e` ; campagnes reprenables, par tranches. Le décodage n'a pas changé depuis 0.1.1 : 0.1.2 n'ajoute que des tests et un littéral de même valeur, et 0.1.4 change l'interface d'Onyx, avec un format octet pour octet identique (mêmes coffres de test). Le fuzzing court de `check.sh` rejoue les six cibles sur chaque version.
+
+| Cible | Cas | Durée |
+|---|---|---|
+| `head_header` | 27 600 000 | 3 612 s |
+| `head_open` | 24 300 000 | 3 612 s |
+| `catalogue_decode` | 89 500 000 | 3 611 s |
+| `entry_open` | 64 000 000 | 3 602 s |
+| `text` | 4 296 000 000 | 3 600 s |
+| `origin` | 2 550 000 000 | 3 601 s |
+
+- **`cargo mutants`.** Premier passage : 410 mutants, 290 tués, 73 non viables, 47 survivants. Tous les survivants sont tués par des tests en 0.1.2. Second passage : 394 mutants, 320 tués, 72 non viables, 2 survivants. Ces deux survivants sont justifiés : ce sont des mutants équivalents. Troisième passage, après Onyx (0.1.4), sur les fichiers touchés (`aead`, `kdf`, `keys`, `entry`, `head`) : 170 mutants, 122 tués, 46 non viables, les deux mêmes survivants.
+  - `head.rs`, `HeadHeader::flags` et `parse` : `|` remplacé par `^` entre `FLAG_REINFORCED` et `FLAG_RECOVERY`.
+  - Ces deux bits sont disjoints, donc les deux opérateurs donnent la même valeur.
+- **Vérification croisée par vecteurs verte** (D28, aucun C appelé). Un lecteur indépendant, écrit d’après la spécification seule et lancé une fois hors du dépôt, a ouvert les trois coffres de test. Obsidienne retrouve chacune de ses dérivations (`coffres-lus.txt`), ainsi que les vecteurs HKDF d’OpenSSL et Argon2id de la référence C.
+- **Mesures**, en `--release` sur l'hôte, avec nice 19 et des cœurs partagés. La crate `argon2` y est mono-fil (sans la fonction `parallel`).
+
+| Opération | Durée | Crête de mémoire |
+|---|---|---|
+| Argon2id, m = 64 Mio, t = 3, p = 4 | 618 ms | 68 Mo |
+| Argon2id, m = 256 Mio, t = 3, p = 4 (défaut) | 2 592 ms | 265 Mo |
+| Ouverture d'un coffre ordinaire de 1 000 entrées (`head` de 229 644 octets) | 10,2 ms | 5,3 Mo |
+| Ouverture des 1 000 entrées de ce coffre | 27,7 ms | — |
+
+- **Q9 mesuré et fermé.** La crate `hkdf` nue laisse cinq copies de la clé dérivée dans la pile morte ; Obsidienne n'en laisse aucune.
+
+### Écarts au plan
+
+- `xchacha.txt` est devenu `coffres.txt`, qui contient les trois coffres complets.
+- Les vecteurs officiels des primitives sont dans les tests d'`onyx-crypto`.
+- Vérification croisée par vecteurs versés (D28) au lieu d'un script lancé par `check.sh`.
+- `obsidienne-crypto` est devenu `onyx-crypto` (D29). Il apporte un nonce consommé et une séparation de domaine obligatoire ; la hiérarchie de clés est passée dans `obsidienne-format`.
+- « Argon2id jamais lancé sur des paramètres hors bornes » est prouvé par la durée du refus (< 50 ms, contre 600 ms pour le plus petit Argon2id permis), et non par un compteur d'appels. Ajouter un compteur aurait demandé une interface de test dans la crate cryptographique.
+- Le balayage de pile est réduit à 256 octets sous Miri. Miri ne voit pas de pile morte, et le code exercé est le même.
+- Défaut trouvé : rustc 1.96.0 plante en compilant `poly1305` (AVX2) pour `x86_64-unknown-none`. Les moteurs portables sont forcés sur cette cible ([dépendances](../dependencies.md#cible-sans-std)).
+- Le réglage par défaut d’Argon2id (256 Mio) prend 2,6 s sur cet hôte chargé. Cela reste acceptable pour un coffre renforcé, ouvert une fois par session. La valeur sera à revoir sur le matériel de Silex (Q15).

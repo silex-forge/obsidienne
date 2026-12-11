@@ -11,21 +11,26 @@
 )]
 
 use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::Cell;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use obsidienne_format::{Budget, FormatError, catalogue, entry, head, pad};
 
 struct Counting;
 
-static ON: AtomicBool = AtomicBool::new(false);
+// Seul le fil qui mesure compte : les autres tests tournent en parallèle et
+// allouent aussi (cause d'un échec intermittent avant 0.2.0).
+thread_local! {
+    static ON: Cell<bool> = const { Cell::new(false) };
+}
 static LARGEST: AtomicUsize = AtomicUsize::new(0);
 static TOTAL: AtomicUsize = AtomicUsize::new(0);
 static SERIAL: Mutex<()> = Mutex::new(());
 
 unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        if ON.load(Ordering::SeqCst) {
+        if ON.with(Cell::get) {
             LARGEST.fetch_max(layout.size(), Ordering::SeqCst);
             TOTAL.fetch_add(layout.size(), Ordering::SeqCst);
         }
@@ -45,9 +50,9 @@ fn allocations(work: impl FnOnce()) -> (usize, usize) {
     let _guard = SERIAL.lock().unwrap();
     LARGEST.store(0, Ordering::SeqCst);
     TOTAL.store(0, Ordering::SeqCst);
-    ON.store(true, Ordering::SeqCst);
+    ON.with(|on| on.set(true));
     work();
-    ON.store(false, Ordering::SeqCst);
+    ON.with(|on| on.set(false));
     (LARGEST.load(Ordering::SeqCst), TOTAL.load(Ordering::SeqCst))
 }
 

@@ -14,7 +14,7 @@ avec son entrée dans `CHANGELOG.md` et `VERSION` à jour, dans le même commit.
 
 | Jalon | Version | Où | Contenu | Attend | Plan |
 |---|---|---|---|---|---|
-| O.1 | 0.2.0 | hôte | format v1 et cryptographie : en-tête, catalogue, entrées, anti-retour, vecteurs, fuzzing | — | [o1-format-crypto.md](o1-format-crypto.md) |
+| O.1 | 0.2.0 | hôte | format v1 et cryptographie : en-tête, catalogue, entrées, anti-retour, vecteurs, fuzzing — **clos** | — | [o1-format-crypto.md](o1-format-crypto.md) |
 | O.2 | 0.3.0 | hôte | moteur : entrées, clés par entrée, automate et verrouillage, tickets, générateur, export et import d'Obsidienne, coupures | O.1 | [o2-moteur.md](o2-moteur.md) |
 | O.3 | 0.4.0 | hôte | imports étrangers (KDBX 4, Bitwarden, CSV) et TOTP | O.2 | [o3-imports-totp.md](o3-imports-totp.md) |
 | O.4 | 0.5.0 | Silex, texte | `vaultd`, `vault-parse`, commande `vault` du shell, réauthentification par la console | Silex 3.8 (comptes), 3.9 (chiffrement par utilisateur), Ardoise | [o4-silex-texte.md](o4-silex-texte.md) |
