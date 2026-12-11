@@ -9,18 +9,21 @@ L'obsidienne est un verre volcanique noir et opaque, au tranchant le plus
 fin : on y voit son reflet, jamais à travers. Une application qui s'adresse au
 coffre voit sa demande aboutir ; elle ne voit jamais le coffre.
 
-**État : 0.2.0 — jalon O.1 clos, sur l'hôte.** Ce dépôt contient la
-conception (modèle de menace, architecture, cryptographie), la spécification
-du format du coffre, les questions ouvertes, le plan des jalons, et le premier
-code : `onyx-crypto` (la future couche cryptographique commune de Silex,
-**Onyx** : primitives épinglées derrière une interface sûre — nonce à usage
-unique par construction, séparation de domaine obligatoire, clés qui
-s'effacent —, vérifiées sur les vecteurs officiels, sans rien savoir du
-coffre) et `obsidienne-format` (le format v1 : hiérarchie de clés, en-tête,
-clé de récupération facultative, catalogue, entrées, remplissage, anti-retour
-arrière, décodage strict). Six heures de fuzzing (plus de sept milliards de
-cas) sans un défaut, aucun mutant survivant hors deux équivalents, Miri vert.
-Rien ne s'installe encore sur Silex : le moteur du coffre est le jalon O.2.
+**État : 0.2.1 — jalon O.1 clos, sur l'hôte ; la cryptographie vient
+d'Onyx.** Ce dépôt contient la conception (modèle de menace, architecture,
+cryptographie), la spécification du format du coffre, les questions ouvertes,
+le plan des jalons, et le premier code : `obsidienne-format` (le format v1 :
+hiérarchie de clés, en-tête, clé de récupération facultative, catalogue,
+entrées, remplissage, anti-retour arrière, décodage strict). Les primitives
+viennent d'[**Onyx**](https://github.com/silex-forge/onyx), la couche
+cryptographique commune de Silex, écrite ici pour le coffre puis extraite
+dans son propre dépôt avec son historique : primitives épinglées derrière une
+interface sûre (nonce à usage unique par construction, séparation de domaine
+obligatoire, clés qui s'effacent), prise à une révision git exacte, écrite
+dans [`onyx.rev`](onyx.rev) et recoupée par `./check.sh`. Six heures de
+fuzzing (plus de sept milliards de cas) sans un défaut, aucun mutant
+survivant hors deux équivalents, Miri vert. Rien ne s'installe encore sur
+Silex : le moteur du coffre est le jalon O.2.
 
 ## Pourquoi c'est différent
 
@@ -56,8 +59,8 @@ confiance** que seule la couche système peut dessiner. Obsidienne s'en sert :
   passe révoqué, une entrée supprimée) est détecté.
 - **Aucun serveur, aucun réseau** : rien à voler à distance.
 - **Cryptographie connue, jamais maison** : XChaCha20-Poly1305, HKDF-SHA-512,
-  Argon2id, SHA-256, par les crates RustCrypto, dans des bibliothèques
-  `no_std` sans `unsafe`. L'état d'audit réel de chacune est écrit
+  Argon2id, SHA-256, par les crates RustCrypto enveloppées par Onyx, dans des
+  bibliothèques `no_std` sans `unsafe`. L'état d'audit réel de chacune est écrit
   ([format, §4](docs/design/format.md#4-primitives-et-crates--état-daudit-vérifié)).
 
 > **Écart assumé : primitives RustCrypto non auditées à ce jour**, sauf
@@ -91,6 +94,7 @@ publics sous <https://github.com/silex-forge> :
 | **Géode** | le répertoire d'applications |
 | **Ardoise** | le système de fichiers |
 | **Obsidienne** | le coffre de mots de passe |
+| **Onyx** | la couche cryptographique commune (<https://github.com/silex-forge/onyx>) |
 
 Obsidienne s'appuie sur les comptes et sessions de Silex (`accountd`, qui
 remet la clé du coffre à l'ouverture de session), sur le chiffrement par
@@ -136,12 +140,23 @@ Découpage et règles communes : [docs/plans/00-decoupage-et-regles.md](docs/pla
 ## Vérifier
 
 ```sh
-./check.sh            # tout : documents, fmt, clippy, tests, doc, no_std, aucun C, fuzzing court, Miri
+./check.sh            # tout : documents, révision d'Onyx, fmt, clippy, tests, doc, no_std, aucun C, fuzzing court, Miri
 ./check.sh --no-miri  # sans Miri, pour itérer vite
 ```
 
 La chaîne stable vient de `rust-toolchain.toml` (1.96.0) ; Miri tourne sur
-une chaîne nocturne figée (`nightly-2026-12-06`).
+une chaîne nocturne figée (`nightly-2026-12-06`). La construction est
+reproductible : `Cargo.lock` versionné, toute commande Cargo en `--locked`,
+Onyx à une révision exacte.
+
+### Mettre à jour la révision d'Onyx
+
+1. Écrire le SHA complet du commit d'Onyx voulu dans `onyx.rev`, et le même
+   dans la ligne `onyx-crypto` de `Cargo.toml` (`rev = "…"`).
+2. `cargo update -p onyx-crypto`, pour que `Cargo.lock` le suive.
+3. `./check.sh` : l'étape « révision d'Onyx » refuse tout désaccord entre
+   les trois ; les vecteurs et les coffres de test doivent passer inchangés.
+4. Nouvelle entrée du CHANGELOG qui dit pourquoi.
 
 ## Licence
 

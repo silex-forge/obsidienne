@@ -639,7 +639,7 @@ graine fixe dans les tests.
 
 | Crate (prévue) | Jalon | Contenu |
 |---|---|---|
-| `onyx-crypto` | O.1 | Onyx (D29) : enveloppes sûres des primitives, types secrets ; rien du coffre |
+| `onyx-crypto` | O.1 | Onyx (D29) : enveloppes sûres des primitives, types secrets ; rien du coffre. Extraite le 2026-12-11 dans le dépôt [`silex-forge/onyx`](https://github.com/silex-forge/onyx), prise à la révision de `onyx.rev` |
 | `obsidienne-format` | O.1 | hiérarchie de clés du coffre, encodage canonique, `head`, catalogue, entrées, export, anti-retour |
 | `obsidienne-fuzz` | O.1 | hôte, non publiée : propriétés, fuzzing maison, vecteurs, attaques |
 | `obsidienne-core` | O.2 | moteur : automate, entrées, tickets, stockage abstrait, coupures |
@@ -695,8 +695,12 @@ Apple — aucune des cibles construites ; à surveiller si Silex vise aarch64.
 serviront pour tout le système ») : la couche cryptographique écrite à O.1
 est la crate `onyx-crypto`, qui deviendra le projet commun **Onyx**, dont
 dépendront Obsidienne, les comptes (`accountd`), Géode (signatures, hachage),
-Ardoise (chiffrement par utilisateur), puis TLS et SSH. Elle vit dans ce dépôt
-jusqu'à la fin d'O.1, puis sera extraite telle quelle dans son propre dépôt.
+Ardoise (chiffrement par utilisateur), puis TLS et SSH. Elle a vécu dans ce
+dépôt jusqu'à la fin d'O.1, puis a été extraite telle quelle, avec son
+historique, dans son propre dépôt (`silex-forge/onyx`, Onyx 0.1.0, le
+2026-12-11). Obsidienne la prend à une révision git exacte, écrite dans
+`onyx.rev`, que `check.sh` recoupe avec `Cargo.toml` et `Cargo.lock` ; ses
+vecteurs, ses coffres de test et son format n'ont pas changé d'un octet.
 Son interface ne sait rien du coffre : la hiérarchie de clés (`keys`), les
 étiquettes `obsidienne.*` et tout le format sont dans `obsidienne-format`.
 Ce qu'elle garantit par construction :

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Porte de qualité d'Obsidienne : documents, format, lints, tests,
-# documentation, construction sans `std`, absence de code C, fuzzing court,
-# Miri. Chaque étape vérifie ce qui existe.
+# Porte de qualité d'Obsidienne : documents, révision d'Onyx, format, lints,
+# tests, documentation, construction sans `std`, absence de code C, fuzzing
+# court, Miri. Chaque étape vérifie ce qui existe. Construction
+# reproductible : Cargo.lock versionné, toute commande Cargo en `--locked`,
+# Onyx à la révision exacte de `onyx.rev`.
 # Usage : ./check.sh                    (tout)
 #         ./check.sh --no-miri          (sans Miri, pour itérer vite)
 #         ./check.sh --miri-only [crate] (Miri seul, d'une crate ou de toutes)
@@ -24,9 +26,9 @@ export RUST_TEST_THREADS="${RUST_TEST_THREADS:-2}"
 # Chaîne nocturne figée qui porte Miri (la chaîne stable vient de
 # `rust-toolchain.toml`).
 MIRI_TOOLCHAIN="${MIRI_TOOLCHAIN:-nightly-2026-12-06}"
-# Crates passées sous Miri : les bibliothèques (l'outil et le banc de
-# fuzzing ne font qu'appeler leur code).
-MIRI_PACKAGES=(onyx-crypto obsidienne-format)
+# Crates passées sous Miri : la bibliothèque du format (le banc de fuzzing ne
+# fait qu'appeler son code ; Onyx passe sous Miri dans son propre dépôt).
+MIRI_PACKAGES=(obsidienne-format)
 
 step() { printf '\n== %s\n' "$*"; }
 
@@ -43,25 +45,41 @@ if [[ "$MODE" != "--miri-only" ]]; then
     step "documents, versions, contenus interdits (scripts/verifier-docs.py)"
     python3 -I scripts/verifier-docs.py
 
+    # Onyx vient de son dépôt à une révision exacte : `onyx.rev`, la ligne
+    # `onyx-crypto` de Cargo.toml et la source de Cargo.lock doivent nommer
+    # le même commit, en SHA complet.
+    step "révision d'Onyx (onyx.rev, Cargo.toml, Cargo.lock)"
+    rev="$(tr -d '[:space:]' <onyx.rev)"
+    if ! [[ "$rev" =~ ^[0-9a-f]{40}$ ]]; then
+        echo "onyx.rev : SHA complet de 40 caractères attendu, lu « $rev »" >&2
+        exit 1
+    fi
+    toml="$(grep -c "^onyx-crypto = { git = \"https://github.com/silex-forge/onyx\", rev = \"$rev\" }$" Cargo.toml || true)"
+    lock="$(grep -c "^source = \"git+https://github.com/silex-forge/onyx?rev=$rev#$rev\"$" Cargo.lock || true)"
+    others="$(grep -c 'silex-forge/onyx' Cargo.lock || true)"
+    if [[ "$toml" != 1 || "$lock" != 1 || "$others" != 1 ]]; then
+        echo "révision d'Onyx en désaccord : onyx.rev = $rev ; Cargo.toml : $toml ligne(s), Cargo.lock : $lock sur $others" >&2
+        exit 1
+    fi
+    echo "Onyx à $rev"
+
     step "cargo fmt --check"
     cargo fmt --all -- --check
 
     step "cargo clippy --all-targets -- -D warnings"
-    cargo clippy --workspace --all-targets --all-features -- -D warnings
+    cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 
     step "cargo test"
-    cargo test --workspace --all-features
+    cargo test --locked --workspace --all-features
 
     step "cargo doc (avertissements refusés)"
-    RUSTDOCFLAGS="-D warnings" cargo doc --workspace --all-features --no-deps --quiet
+    RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --all-features --no-deps --quiet
 
     # Dans l'espace de travail, l'outil et le banc de fuzzing tirent `std` :
-    # seule une construction pour une cible sans `std` prouve que les
-    # bibliothèques restent `no_std` + `alloc`.
+    # seule une construction pour une cible sans `std` prouve que la
+    # bibliothèque, et Onyx avec elle, restent `no_std` + `alloc`.
     step "construction no_std (x86_64-unknown-none)"
-    for lib in onyx-crypto obsidienne-format; do
-        cargo build --quiet -p "$lib" --target x86_64-unknown-none
-    done
+    cargo build --locked --quiet -p obsidienne-format --target x86_64-unknown-none
 
     # Aucun code C (décision du 2026-12-11) : ni crate `*-sys`, ni liaison
     # FFI, ni outil de construction de C (`cc`, `cmake`, `bindgen`,
@@ -71,7 +89,7 @@ if [[ "$MODE" != "--miri-only" ]]; then
     step "aucun code C dans l'arbre de dépendances"
     host="$(rustc -vV | sed -n 's/^host: //p')"
     for target in "$host" x86_64-unknown-none; do
-        bad="$(cargo tree --workspace --all-features -e all --target "$target" \
+        bad="$(cargo tree --locked --workspace --all-features -e all --target "$target" \
             --prefix none --format '{p}' | awk '{print $1}' | sort -u |
             grep -E -- '-sys$|^(cc|cmake|bindgen|pkg-config|libc|vcpkg|openssl|autocfg-c)$' || true)"
         if [[ -n "$bad" ]]; then
@@ -85,7 +103,7 @@ if [[ "$MODE" != "--miri-only" ]]; then
     # la commande qui le rejoue.
     if [[ -f crates/obsidienne-fuzz/src/main.rs && "${FUZZ_SECONDS:-20}" != "0" ]]; then
         step "fuzzing : ${FUZZ_SECONDS:-20} s par cible"
-        cargo build --release --quiet -p obsidienne-fuzz --bin obsidienne-fuzz
+        cargo build --locked --release --quiet -p obsidienne-fuzz --bin obsidienne-fuzz
         fuzz_jobs="${FUZZ_JOBS:-2}"
         status=0
         while IFS= read -r target; do
@@ -113,7 +131,7 @@ fi
 # qui dépasse MIRI_TEST_SECONDS échoue.
 miri() {
     export MIRIFLAGS="${MIRIFLAGS:-}"
-    local cargo=(cargo "+${MIRI_TOOLCHAIN}" miri test --quiet --all-features)
+    local cargo=(cargo "+${MIRI_TOOLCHAIN}" miri test --locked --quiet --all-features)
     local jobs="${MIRI_JOBS:-2}" limit="${MIRI_TEST_SECONDS:-600}"
     local dir pkg t name target
     # Journaux sous target/ (et non sous /tmp) : ils restent lisibles après

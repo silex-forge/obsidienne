@@ -3,6 +3,32 @@
 Chaque version a son entrée, la plus récente en tête. Format :
 `## X.Y.Z — AAAA-MM-JJ · « titre »`.
 
+## 0.2.1 — 2026-12-11 · « Le sceau d'Onyx »
+
+La cryptographie du coffre vient désormais d'Onyx, son propre dépôt.
+
+- La crate `onyx-crypto` quitte ce dépôt : elle a été extraite, avec son
+  historique, dans [`silex-forge/onyx`](https://github.com/silex-forge/onyx)
+  (Onyx 0.1.0, interface inchangée), la couche cryptographique commune de
+  Silex (D29). L'historique d'Obsidienne n'est pas réécrit.
+- Dépendance par révision git exacte : `onyx-crypto` est pris au commit
+  `fe6d7abcabede04fbab117c0871641c6f4beefc3`, écrit dans le nouveau fichier
+  `onyx.rev` ; une nouvelle étape de `check.sh` refuse tout désaccord entre
+  `onyx.rev`, `Cargo.toml` et `Cargo.lock` (SHA complet exigé).
+- Construction reproductible : `Cargo.lock` versionné, toute commande Cargo
+  de `check.sh` en `--locked` ; les dépendances directes devenues inutiles
+  (`argon2`, `chacha20poly1305`, `subtle`) quittent l'espace de travail, et
+  les versions de l'arbre ne changent pas d'un octet.
+- Format inchangé à l'octet : mêmes vecteurs (`hkdf.txt`, `argon2id.txt`,
+  `coffres.txt`, `coffres-lus.txt`), mêmes coffres de test, tous retrouvés.
+- Miri, mutations et construction sans `std` ne portent plus que sur
+  `obsidienne-format` ; Onyx les fait dans son dépôt. `.cargo/config.toml`
+  garde les moteurs portables de `poly1305` et `chacha20` pour
+  `x86_64-unknown-none` : Cargo ne transmet pas ces options, et Onyx refuse
+  de se construire sans elles.
+- README (état, place d'Onyx dans Silex, marche à suivre pour changer de
+  révision), conception (11.1, D29), format (§4, §9) et dépendances à jour.
+
 ## 0.2.0 — 2026-12-11 · « Le tranchant »
 
 Jalon O.1 clos : format v1 et cryptographie du coffre, sur l'hôte.

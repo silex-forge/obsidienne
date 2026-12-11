@@ -1,13 +1,24 @@
 # Dépendances à l'exécution
 
-Obsidienne n'écrit aucune primitive cryptographique (conception D10). Les
-bibliothèques `onyx-crypto` et `obsidienne-format` tirent les seules
-crates ci-dessous, toutes `#![no_std]`, épinglées à la version exacte dans
-le `Cargo.toml` de l'espace de travail ; `Cargo.lock` est versionné. L'état
+Obsidienne n'écrit aucune primitive cryptographique (conception D10). Elle
+les prend d'Onyx, la couche cryptographique commune de Silex : la crate
+`onyx-crypto` du dépôt <https://github.com/silex-forge/onyx>, à la révision
+git exacte écrite dans `onyx.rev` (recoupée par `check.sh` avec `Cargo.toml`
+et `Cargo.lock`). Onyx et `obsidienne-format` tirent les seules crates
+ci-dessous, toutes `#![no_std]`, épinglées à la version exacte (dans le
+`Cargo.toml` d'Onyx pour les primitives, dans celui d'Obsidienne pour
+`zeroize` et pour les outils de mesure) ; `Cargo.lock` est versionné et
+`check.sh` passe en `--locked`. L'état
 d'audit de chaque primitive est détaillé dans
 [le format, §4](design/format.md#4-primitives-et-crates--état-daudit-vérifié).
 
-## Directes
+## Par Onyx
+
+| Crate | Version | Rôle |
+|---|---|---|
+| `onyx-crypto` | 0.1.0, révision de `onyx.rev` | enveloppes sûres des primitives ci-dessous |
+
+## Primitives (directes d'Onyx)
 
 | Crate | Version | Licence | Rôle | Audit publié |
 |---|---|---|---|---|
@@ -37,8 +48,10 @@ Pour `x86_64-unknown-none` (sans virgule flottante matérielle), rustc 1.96.0
 plante (SIGILL dans LLVM) en compilant le moteur AVX2 de `poly1305` ;
 `.cargo/config.toml` y force les moteurs portables de `poly1305` et de
 `chacha20` (`--cfg poly1305_backend="soft"`, `--cfg chacha20_backend="soft"`).
-L'hôte garde les moteurs SIMD, choisis à l'exécution. La cible de Silex aura
-le même besoin tant que le défaut existe.
+L'hôte garde les moteurs SIMD, choisis à l'exécution. Cargo ne transmet pas
+ces options d'un dépôt à l'autre : Obsidienne les pose elle-même, et Onyx
+refuse de se construire sur cette cible sans elles (garde d'Onyx 0.1.0). La
+cible de Silex aura le même besoin tant que le défaut existe.
 
 ## Règles
 

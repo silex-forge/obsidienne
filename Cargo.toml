@@ -1,28 +1,31 @@
 # Obsidienne : coffre de mots de passe de Silex.
-# Les bibliothèques sont pures (`no_std` + `alloc`, sans `unsafe`) et testées
-# sur l'hôte. Dépendances tierces à l'exécution : les primitives de D10,
-# épinglées à une version exacte (voir docs/dependencies.md).
+# La bibliothèque du format est pure (`no_std` + `alloc`, sans `unsafe`) et
+# testée sur l'hôte. Les primitives de D10 viennent d'Onyx, la couche
+# cryptographique commune de Silex, à une révision git exacte ; les autres
+# crates sont épinglées à une version exacte (voir docs/dependencies.md).
 [workspace]
 resolver = "3"
 members = [
-    "crates/onyx-crypto",
     "crates/obsidienne-format",
     "crates/obsidienne-fuzz",
 ]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 rust-version = "1.96"
 publish = false
 
+# Onyx à la révision écrite dans `onyx.rev` (check.sh vérifie l'accord avec
+# cette ligne et avec Cargo.lock). Changer de révision : voir le README
+# (« Mettre à jour la révision d'Onyx »).
 [workspace.dependencies]
-argon2 = { version = "=0.6.0", default-features = false, features = ["alloc", "zeroize"] }
-chacha20poly1305 = { version = "=0.11.0", default-features = false, features = ["zeroize"] }
+onyx-crypto = { git = "https://github.com/silex-forge/onyx", rev = "fe6d7abcabede04fbab117c0871641c6f4beefc3" }
+# Mêmes versions qu'Onyx : `zeroize` pour les textes du format ; `hkdf` et
+# `sha2` pour la mesure d'effacement du banc (crate nue comparée à Onyx).
 hkdf = { version = "=0.13.0", default-features = false }
 sha2 = { version = "=0.11.3", default-features = false }
-subtle = { version = "=2.6.1", default-features = false }
 zeroize = { version = "=1.9.2", default-features = false, features = ["alloc"] }
 
 # `unsafe_code` est refusé partout ; les bibliothèques le verrouillent en plus
