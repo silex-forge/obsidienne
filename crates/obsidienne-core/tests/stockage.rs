@@ -188,3 +188,35 @@ fn counter_keeps_the_last_record_and_can_fail() {
     c.fail(false);
     assert_eq!(c.load(), Ok(Some(record(2))));
 }
+
+/// Un dossier et un compteur empruntés agissent sur l'original.
+#[test]
+fn borrowed_store_and_counter_reach_the_original() {
+    fn fill<S: Store>(mut store: S) -> Vec<FileName> {
+        store.write_new(&FileName::HeadNew, b"abc").unwrap();
+        store.sync().unwrap();
+        store.replace(&FileName::HeadNew, &FileName::Head).unwrap();
+        store.write_new(&entry(1), b"e").unwrap();
+        store.write_new(&entry(2), b"f").unwrap();
+        store.remove(&entry(1)).unwrap();
+        assert_eq!(store.read(&FileName::Head, 3).unwrap(), b"abc");
+        let mut names = Vec::new();
+        store.list(&mut names, 2).unwrap();
+        names
+    }
+    fn range<C: Counter>(mut counter: C, record: &RollbackRecord) -> Option<RollbackRecord> {
+        assert_eq!(counter.load().unwrap(), None);
+        counter.store(record).unwrap();
+        counter.load().unwrap()
+    }
+    let mut store = MemStore::new();
+    assert_eq!(fill(&mut store), [FileName::Head, entry(2)]);
+    assert_eq!(store.operations(), 6);
+    assert_eq!(store.read(&entry(2), 1).unwrap(), b"f");
+    assert_eq!(store.read(&entry(1), 1), Err(StoreError::NotFound));
+
+    let record = RollbackRecord::from_bytes(&[0; 48]).unwrap();
+    let mut counter = MemCounter::new();
+    assert_eq!(range(&mut counter, &record), Some(record.clone()));
+    assert_eq!(counter.load().unwrap(), Some(record));
+}

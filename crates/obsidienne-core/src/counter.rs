@@ -32,6 +32,17 @@ pub trait Counter {
     fn store(&mut self, record: &RollbackRecord) -> Result<(), CounterError>;
 }
 
+/// Un compteur emprunté est un compteur.
+impl<C: Counter + ?Sized> Counter for &mut C {
+    fn load(&self) -> Result<Option<RollbackRecord>, CounterError> {
+        (**self).load()
+    }
+
+    fn store(&mut self, record: &RollbackRecord) -> Result<(), CounterError> {
+        (**self).store(record)
+    }
+}
+
 /// Compteur en mémoire, qui peut tomber en panne.
 #[derive(Clone, Debug, Default)]
 pub struct MemCounter {

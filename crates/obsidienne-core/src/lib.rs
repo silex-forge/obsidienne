@@ -12,3 +12,4 @@ extern crate alloc;
 
 pub mod counter;
 pub mod store;
+pub mod vault;

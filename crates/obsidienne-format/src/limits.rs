@@ -6,6 +6,12 @@ pub const MAX_ENTRIES: usize = 4096;
 pub const MAX_CATALOGUE_PLAIN: usize = 4 * 1024 * 1024;
 /// Clair du corps d'une entrée, remplissage compris.
 pub const MAX_ENTRY_PLAIN: usize = 64 * 1024;
+/// Fichier `head` entier : en-tête et enveloppes (252 octets), catalogue
+/// scellé (clair et étiquette de 16 octets). Borne de sa lecture.
+pub const MAX_HEAD_FILE: usize = 252 + MAX_CATALOGUE_PLAIN + 16;
+/// Fichier d'entrée entier : en-tête (84 octets), corps scellé. Borne de sa
+/// lecture.
+pub const MAX_ENTRY_FILE: usize = 84 + MAX_ENTRY_PLAIN + 16;
 /// Titre, en octets.
 pub const MAX_TITLE: usize = 256;
 /// Identifiant, en octets.

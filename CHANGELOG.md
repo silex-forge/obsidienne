@@ -3,6 +3,37 @@
 Chaque version a son entrée, la plus récente en tête. Format :
 `## X.Y.Z — AAAA-MM-JJ · « titre »`.
 
+## 0.2.4 — 2026-12-12 · « La serrure »
+
+Jalon O.2, tâche 2 : créer, verrouiller et rouvrir un coffre.
+
+- `obsidienne-core::vault` : `Locked` (le dossier et le compteur, aucune
+  clé) et `Open` (clé du coffre, clés dérivées, catalogue déchiffré, effacés
+  au verrouillage). `Locked::create` écrit un coffre vide de génération 1 ;
+  `Locked::open` rend le coffre ouvert, ou le coffre verrouillé **intact**
+  avec le refus : `Format(Authentication)` pour une mauvaise clé,
+  `Format(Rollback)`, `Format(Forked)` ou `Format(CounterMissing)` pour un
+  `head` que le compteur ne reconnaît pas (attaque V12 rejouée à travers le
+  moteur), `Store(NotFound)` sans coffre.
+- Le compteur anti-retour n'avance qu'**après** l'authentification : un
+  `head` forgé de génération supérieure ne le pousse pas.
+- Mise en place de `head` : `head.new` écrit et synchronisé, renommé, le
+  renommage **synchronisé**, puis l'état rangé au compteur. La
+  synchronisation du renommage manquait à la spécification (format §8,
+  corrigé) : sans elle, une panne laissait l'ancien `head` sous un compteur
+  en avance, et le coffre se refusait lui-même. Création coupée après
+  chacune de ses quatre opérations, pour chaque état de panne : pas de
+  coffre (la création reprend), ou le coffre entier.
+- `create` refuse un dossier qui a déjà un `head` (`AlreadyExists`) et un
+  compteur qui garde l'état d'un autre coffre (`StaleCounter`).
+- `head` est lu sous sa borne : `limits::MAX_HEAD_FILE` (et
+  `MAX_ENTRY_FILE` pour les fichiers d'entrée), ajoutés au format §2.3.
+- `Store` et `Counter` valent aussi pour un emprunt (`&mut S`).
+- Spécification : le format garde le numéro 1 tant qu'aucune version ne le
+  déclare stable (écrit en tête de `format.md`).
+- Mutations sur `vault`, `store` et `counter` : 86 mutants, 62 tués, 24 non
+  viables, aucun survivant.
+
 ## 0.2.3 — 2026-12-11 · « Le dossier »
 
 Jalon O.2, tâche 1 : stockage et compteur simulés, dans la nouvelle crate

@@ -7,6 +7,13 @@ dans le même commit que le code. Décisions citées (**Dn**), attaques
 (**Vn**), questions (**Qn**), abréviations (**[CPT]**, **[GÉ]**…) et sources
 (**[Sn]**) : celles de la [conception](conception.md).
 
+**Le format n'est pas encore figé.** Il porte le numéro 1 depuis la
+première spécification et le garde tant qu'aucune version publiée ne le
+déclare stable : ses octets ont changé une fois (0.2.2, dérivations
+encadrées d'Onyx, §3) sans changer de numéro, parce qu'aucun coffre réel
+n'existait. À partir de la version qui le déclarera stable, tout changement
+d'octets prendra un nouveau numéro de format et un chemin de migration.
+
 ## 1. Propriétés exigées
 
 | Propriété | Ce qu'elle veut dire ici | Comment elle est tenue | Preuve (O.1) |
@@ -65,6 +72,8 @@ borne + 1.
 | `MAX_ENTRIES` | 4 096 | entrées d'un coffre |
 | `MAX_CATALOGUE_PLAIN` | 4 Mio | clair du catalogue, remplissage compris |
 | `MAX_ENTRY_PLAIN` | 64 Kio | clair du corps d'une entrée, remplissage compris |
+| `MAX_HEAD_FILE` | 252 o + 4 Mio + 16 o | fichier `head` entier : borne de sa lecture |
+| `MAX_ENTRY_FILE` | 84 o + 64 Kio + 16 o | fichier d'entrée entier : borne de sa lecture |
 | `MAX_TITLE` | 256 o | titre |
 | `MAX_USERNAME` | 256 o | identifiant |
 | `MAX_LINKS` | 32 | liens d'une entrée |
@@ -412,17 +421,34 @@ LE64(generation) ‖ SHA-256(head)[32] ‖ réservé[8] = 0
 Une entrée ancienne glissée sous un `head` récent est arrêtée par
 l'empreinte de l'enregistrement (`DigestMismatch`).
 
+À l'ouverture, `head` est comparé à l'état rangé **avant** tout calcul de
+clé, mais le nouvel état n'est rangé qu'**après** l'ouverture par la clé :
+qui écrit dans le dossier ne peut pas avancer le compteur avec un `head`
+forgé. À la création, un compteur qui garde déjà un état est un refus
+(`StaleCounter`) : le coffre neuf, de génération 1, serait pris pour un
+retour arrière ; remettre le compteur à vide est une action explicite
+d'`accountd`.
+
 ## 8. Écriture
 
 1. Écrire chaque nouveau fichier d'entrée, puis le synchroniser.
 2. Écrire `head.new` complet (génération + 1, enveloppes de VK recopiées, catalogue
    rescellé sous un nouveau nonce), le synchroniser.
-3. `rename(head.new, head)` remplaçant (atomique dans Ardoise).
+3. `rename(head.new, head)` remplaçant (atomique dans Ardoise), puis
+   synchroniser le renommage.
 4. Ranger `(génération, empreinte)` chez `accountd`.
 5. Effacer les fichiers d'entrée qu'aucun enregistrement ne cite plus.
 
 Une coupure avant 3 laisse l'ancienne génération (et des fichiers orphelins,
 effacés à l'ouverture suivante) ; après 3, la nouvelle.
+
+La synchronisation de l'étape 3 précède l'étape 4 (ajout de 0.2.4, trouvé en
+écrivant le moteur) : si le compteur était rangé avant que le renommage soit
+durable, une panne rendrait l'ancien `head` sous un compteur en avance, et
+le coffre se refuserait lui-même (`Rollback`). Dans l'autre sens, un `head`
+en avance sur le compteur est accepté et rattrapé (§7). Un `head.new` trouvé
+au début d'une écriture est le reste d'une écriture coupée : il est effacé.
+La création suit les étapes 2 à 4, avec la génération 1.
 
 ## 9. Vecteurs de test
 

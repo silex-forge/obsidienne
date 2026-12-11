@@ -161,6 +161,33 @@ pub trait Store {
     fn list(&self, out: &mut Vec<FileName>, max: usize) -> Result<(), StoreError>;
 }
 
+/// Un dossier emprunté est un dossier : l'appelant le garde après coup.
+impl<S: Store + ?Sized> Store for &mut S {
+    fn read(&self, name: &FileName, max: usize) -> Result<Vec<u8>, StoreError> {
+        (**self).read(name, max)
+    }
+
+    fn write_new(&mut self, name: &FileName, bytes: &[u8]) -> Result<(), StoreError> {
+        (**self).write_new(name, bytes)
+    }
+
+    fn sync(&mut self) -> Result<(), StoreError> {
+        (**self).sync()
+    }
+
+    fn replace(&mut self, from: &FileName, to: &FileName) -> Result<(), StoreError> {
+        (**self).replace(from, to)
+    }
+
+    fn remove(&mut self, name: &FileName) -> Result<(), StoreError> {
+        (**self).remove(name)
+    }
+
+    fn list(&self, out: &mut Vec<FileName>, max: usize) -> Result<(), StoreError> {
+        (**self).list(out, max)
+    }
+}
+
 /// Ce qui survit à une panne, pour [`MemStore::after_crash`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Crash {

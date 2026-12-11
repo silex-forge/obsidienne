@@ -136,6 +136,17 @@ pub fn uniform_below(bound: u32, rng: &mut dyn RandomSource) -> Result<u32, GenE
 | Tâche | Version | État |
 |---|---|---|
 | 1. Stockage et compteur simulés | 0.2.3 | fait : `store` (noms typés et analysés strictement, lecture et liste bornées par l'appelant), `MemStore` (coupure après la n-ième opération qui modifie ; état après panne : tout gardé, tout perdu depuis la dernière synchronisation, ou contenus non synchronisés tronqués), `counter` (`MemCounter`, panne simulée) |
+| 2. Créer et ouvrir | 0.2.4 | fait : `vault` (`Locked`, `Open`), création d'un coffre vide, verrouillage, réouverture ; mauvaise clé → `Format(Authentication)` et `Locked` rendu intact ; `Rollback`, `Forked`, `CounterMissing` à travers le moteur ; compteur avancé seulement après authentification ; création coupée à chaque opération : pas de coffre, ou le coffre entier |
+
+Écarts aux signatures indicatives, tâche 2 : `VaultError` enveloppe les
+refus du format, du stockage et du compteur (`Format(Authentication)`,
+`Format(CounterMissing)`…) ; `create` ne prend pas d'options (le
+renforcement vient avec la tâche 9) et `open` pas d'instant (l'inactivité
+vient avec la tâche 8) ; `create` refuse un compteur non vide
+(`StaleCounter`) ; `Store` et `Counter` sont aussi implémentés pour un
+emprunt (`&mut S`), pour que l'appelant garde son dossier après un échec.
+La mise en place de `head` synchronise le renommage avant de ranger l'état
+au compteur (format §8, corrigé).
 
 `Store::read` prend une borne en octets (`max`) plutôt qu'un `Budget` : le
 moteur la tire du format (`limits`) fichier par fichier ; `Store::list` en
