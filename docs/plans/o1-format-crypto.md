@@ -28,7 +28,8 @@ Obsidienne.
   binaire `obsidienne-vecteurs` (imprime les valeurs à recouper) ; tests
   `vecteurs`, `attaques`, `bornes_allocation`, `proprietes`, `effacement`.
 - `tests/vecteurs/` : `argon2id.txt`, `hkdf.txt`, `coffres.txt` et le script
-  de vérification indépendant `independant.py` (Python, `cryptography`).
+  `coffres-lus.txt`, engendrés une fois hors du dépôt (D28 : aucun code C
+  compilé ni appelé par le projet).
 - `docs/dependencies.md` : `chacha20poly1305`, `hkdf`, `sha2`, `argon2`,
   `zeroize`, `subtle` et leurs dépendances transitives, avec l'état d'audit du
   format §4.
@@ -153,9 +154,9 @@ pub fn check_rollback(stored: Option<&RollbackRecord>, head: &[u8]) -> Result<Ro
 13. **Anti-retour** — table du format §7, une ligne par test.
 14. **Vecteurs figés et vérification croisée** — `obsidienne-vecteurs`
     imprime VWK, clés dérivées, en-têtes et entrées des trois coffres de test ;
-    `tests/vecteurs/independant.py` les recalcule (HKDF et ChaCha20-Poly1305
+    un lecteur indépendant, hors du dépôt, les recalcule (HKDF et ChaCha20-Poly1305
     par `cryptography`, HChaCha20 recalculé et validé contre le brouillon,
-    SHA-256 par `hashlib`) ; `check.sh` lance la comparaison.
+    SHA-256 par `hashlib`) et verse ce qu’il dérive dans `coffres-lus.txt`, que les tests Rust comparent.
 15. **Fuzzing** — cibles `head_header`, `head_open` (clé connue, octets
     mutés), `catalogue_decode`, `entry_open`, `text`, `origin` : jamais de
     panique ; tout accepté se ré-encode à l'identique ; aucune acceptation
@@ -187,6 +188,6 @@ pub fn check_rollback(stored: Option<&RollbackRecord>, head: &[u8]) -> Result<Ro
 Porte de qualité verte, Miri compris ; une heure de fuzzing par cible sans
 plantage, nombres de cas consignés ici ; `cargo mutants` sur
 `obsidienne-format` et `obsidienne-crypto` sans survivant (ou chaque
-survivant justifié ici) ; vérification croisée Python verte ; mesures
+survivant justifié ici) ; vérification croisée par vecteurs verte ; mesures
 consignées : Argon2id à 64 et 256 Mio sur l'hôte (durée, crête mémoire),
 ouverture d'un coffre de 1 000 entrées sans Argon2id.

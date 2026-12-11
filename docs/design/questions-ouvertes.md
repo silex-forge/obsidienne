@@ -25,7 +25,7 @@ C (libsodium, référence).
 **Tranchée le 2026-12-11 : (a), et (c) avant toute 1.0.** Écart assumé,
 écrit en clair dans le README ; crates épinglées exactement (format §4) ;
 vecteurs officiels ; vérification croisée contre la référence C d'Argon2 et
-contre OpenSSL dans les tests de l'hôte ; audit exigé avant toute 1.0. Pour le
+contre OpenSSL par vecteurs engendrés hors du dépôt (D28) ; audit exigé avant toute 1.0. Pour le
 bloc laissé sur la pile par `hkdf` : voir Q9.
 
 Recommandation d'origine : (a) maintenant, et (c) avant la 1.0. Argon2id ne sert
@@ -170,3 +170,16 @@ XChaCha20-Poly1305, qui n'engage pas la clé ; la menace (un attaquant qui
 
 **Recommandation** : en rester là ; revoir si un AEAD qui engage la clé est un
 jour audité en Rust.
+
+## Q15 — Paramètres d'Argon2id par défaut, sur le matériel de Silex
+
+Mesuré à O.1 sur l'hôte, chargé, avec la crate `argon2` mono-fil (sa fonction
+`parallel` tirerait `rayon`, une dépendance de plus, refusée par D10).
+Résultats : 618 ms pour 64 Mio et 2,6 s pour 256 Mio (le défaut actuel :
+t = 3, p = 4). `p = 4` n'apporte rien sans parallélisme ; il garde seulement
+la compatibilité des vecteurs.
+
+**Recommandation** : remesurer à O.4 sur Silex. Viser environ 1 s pour
+ouvrir le coffre renforcé, en réglant d'abord m (défense contre les
+attaques massivement parallèles), puis t. Les paramètres sont écrits dans
+l'en-tête : un changement de défaut ne touche que les coffres neufs.

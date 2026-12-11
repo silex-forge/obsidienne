@@ -89,3 +89,74 @@ fn coffres_de_test_figes() {
         "coffres.txt diffère : le format v1 a changé"
     );
 }
+
+/// Ce qu'un lecteur indépendant (écrit d'après la spécification seule, hors
+/// du dépôt) a dérivé des coffres de test : Obsidienne retrouve chaque clé
+/// intermédiaire et chaque clair, dans le même ordre.
+#[test]
+fn coffres_lus_par_un_lecteur_independant() {
+    use obsidienne_format::{Budget, Link, entry, head};
+    let text = std::fs::read_to_string(folder().join("coffres-lus.txt")).unwrap();
+    let mut blocks = text
+        .split("\n\n")
+        .map(|b| {
+            b.lines()
+                .filter(|l| !l.starts_with('#'))
+                .filter_map(|l| l.split_once(" = "))
+                .map(|(k, v)| (k.to_owned(), v.to_owned()))
+                .collect::<Vec<_>>()
+        })
+        .filter(|b| !b.is_empty());
+    for name in fixtures::NAMES {
+        let read = blocks.next().unwrap();
+        let get = |key: &str| -> Vec<Vec<u8>> {
+            read.iter()
+                .filter(|(k, _)| k == key)
+                .map(|(_, v)| hex(v))
+                .collect()
+        };
+        assert_eq!(read[0], ("coffre".to_owned(), name.to_owned()));
+        let v = fixtures::build(name).unwrap();
+        let header = head::read_header(&v.head).unwrap();
+        let r = header
+            .reinforced
+            .as_ref()
+            .map(|r| argon::argon2id(&r.params, fixtures::PASSPHRASE, &r.salt).unwrap());
+        let vwk =
+            obsidienne_crypto::keys::vwk(&v.vsk, &header.vault_uuid, header.flags(), r.as_ref())
+                .unwrap();
+        let opened = head::open(&v.head, &v.vsk, v.passphrase).unwrap();
+        assert_eq!(get("vwk"), vec![vwk.expose().to_vec()], "{name}");
+        assert_eq!(get("vk"), vec![opened.vk.expose().to_vec()], "{name}");
+        assert_eq!(get("k_cat"), vec![opened.keys.catalogue.expose().to_vec()]);
+        assert_eq!(get("k_wrap"), vec![opened.keys.wrap.expose().to_vec()]);
+        let mut eks = Vec::new();
+        let mut clear: Vec<Vec<u8>> = Vec::new();
+        for (rec, file) in opened.catalogue.records.iter().zip(&v.files) {
+            let ek = entry::unwrap_entry_key(&opened.keys.wrap, &header.vault_uuid, rec).unwrap();
+            eks.push(ek.expose().to_vec());
+            clear.push(rec.meta.title.as_bytes().to_vec());
+            if let Some(u) = &rec.meta.username {
+                clear.push(u.as_bytes().to_vec());
+            }
+            for link in &rec.meta.links {
+                let (Link::App(t) | Link::Web(t)) = link;
+                clear.push(t.as_bytes().to_vec());
+            }
+            let body = entry::open_entry(
+                file,
+                &header.vault_uuid,
+                rec,
+                &opened.keys.wrap,
+                &mut Budget::new(),
+            )
+            .unwrap();
+            for secret in [&body.password, &body.notes].into_iter().flatten() {
+                clear.push(secret.expose().to_vec());
+            }
+        }
+        assert_eq!(get("ek"), eks, "{name}");
+        assert_eq!(get("clair"), clear, "{name}");
+    }
+    assert!(blocks.next().is_none());
+}

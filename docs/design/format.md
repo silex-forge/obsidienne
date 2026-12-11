@@ -180,14 +180,15 @@ Détail :
    SHA-256, rejoués pour valider l'appel de la crate) et vecteurs HKDF-SHA-512
    produits par une implantation indépendante, RFC 8439 §2.8.2 (AEAD) et
    draft-irtf-cfrg-xchacha-03 §A.3 (XChaCha20-Poly1305).
-2. Vérification croisée figée : `tests/vecteurs/` produits par des
-   implantations indépendantes — l'outil `argon2` de la référence C
-   (phc-winner-argon2) pour Argon2id aux paramètres d'Obsidienne, la
-   bibliothèque Python `cryptography` (OpenSSL) pour HKDF-SHA-512 et
-   ChaCha20-Poly1305 ; pour XChaCha20, HChaCha20 recalculé dans le script de
-   vérification à partir de la RFC et validé d'abord contre les vecteurs du
-   brouillon. Ces outils servent à **produire** les vecteurs, jamais à
-   l'exécution.
+2. Vérification croisée figée **par vecteurs** : `tests/vecteurs/` produits
+   une fois, **hors du dépôt**, par des implantations indépendantes — l'outil
+   `argon2` de la référence C (phc-winner-argon2 20190702) pour Argon2id aux
+   paramètres d'Obsidienne, la bibliothèque Python `cryptography` 50.0.2
+   (OpenSSL 4.1.0) pour HKDF-SHA-512 et ChaCha20-Poly1305, Python 3.14.10 ;
+   pour XChaCha20, HChaCha20 recalculé par le générateur à partir du
+   brouillon et validé d'abord contre son annexe A.3.1. Ces outils ne sont
+   ni compilés ni appelés par le projet (D28) : les tests Rust relisent leurs
+   sorties versées.
 3. Surface étroite : chaque crate n'est appelée que depuis un module
    d'`obsidienne-crypto` ; la changer ne touche que ce module.
 4. Versions figées par `Cargo.lock`, options par défaut retirées, liste dans
@@ -408,6 +409,7 @@ RFC 9106 §5.3, brouillon XChaCha A.3.1) sont dans les tests de
 
 | Fichier | Contenu | Produit par | Relu par |
 |---|---|---|---|
-| `argon2id.txt` | quatre cas aux paramètres d'Obsidienne (64 Mio, t = 3, p = 1 et 4 ; 64 Mio, t = 4, p = 2, phrase accentuée ; 256 Mio, t = 3, p = 4, le défaut) | référence C (`argon2`), recoupée par OpenSSL à la production | Obsidienne ; OpenSSL à chaque `check.sh` |
-| `hkdf.txt` | huit dérivations de la hiérarchie (VWK ordinaire, renforcée, avec récupération ; RWK ; K_cat ; K_wrap ; K_exp ; sel vide) | OpenSSL (`cryptography`) | Obsidienne ; OpenSSL |
-| `coffres.txt` | les trois coffres de test (ordinaire, renforcé, renforcé avec récupération), `head` et entrées octet par octet, avec VSK, phrase, RK et VK attendue | `obsidienne-vecteurs` | `independant.py` (lecteur écrit d'après cette spécification seule : HChaCha20 recalculé et validé contre le brouillon, ChaCha20-Poly1305, HKDF et Argon2id d'OpenSSL) ; Obsidienne réécrit le fichier à l'identique (format figé) |
+| `argon2id.txt` | quatre cas aux paramètres d'Obsidienne (64 Mio, t = 3, p = 1 et 4 ; 64 Mio, t = 4, p = 2, phrase accentuée ; 256 Mio, t = 3, p = 4, le défaut) | référence C `argon2` 20190702, recoupée par OpenSSL 4.1.0, hors du dépôt | Obsidienne (`vecteurs::argon2id_comme_la_reference_c`) |
+| `hkdf.txt` | huit dérivations de la hiérarchie (VWK ordinaire, renforcée, avec récupération ; RWK ; K_cat ; K_wrap ; K_exp ; sel vide) | OpenSSL 4.1.0 (`cryptography` 50.0.2), hors du dépôt | Obsidienne (`vecteurs::hkdf_comme_openssl`) |
+| `coffres.txt` | les trois coffres de test (ordinaire, renforcé, renforcé avec récupération), `head` et entrées octet par octet, avec VSK, phrase, RK et VK attendue | `obsidienne-vecteurs` | Obsidienne les réécrit à l'identique (format figé, `vecteurs::coffres_de_test_figes`) |
+| `coffres-lus.txt` | ce qu'un lecteur écrit d'après cette spécification seule a dérivé de `coffres.txt` : VWK, VK, K_cat, K_wrap, chaque EK, chaque clair | lecteur indépendant en Python (HChaCha20 recalculé, OpenSSL pour le reste), hors du dépôt | Obsidienne retrouve chaque valeur dans le même ordre (`vecteurs::coffres_lus_par_un_lecteur_independant`) |

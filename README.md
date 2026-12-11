@@ -9,7 +9,7 @@ L'obsidienne est un verre volcanique noir et opaque, au tranchant le plus
 fin : on y voit son reflet, jamais à travers. Une application qui s'adresse au
 coffre voit sa demande aboutir ; elle ne voit jamais le coffre.
 
-**État : 0.1.2 — jalon O.1 en cours, sur l'hôte.** Ce dépôt contient la
+**État : 0.1.3 — jalon O.1 en cours, sur l'hôte.** Ce dépôt contient la
 conception (modèle de menace, architecture, cryptographie), la spécification
 du format du coffre, les questions ouvertes, le plan des jalons, et le premier
 code : `obsidienne-crypto` (les primitives auditées ou épinglées, derrière une
@@ -61,10 +61,16 @@ confiance** que seule la couche système peut dessiner. Obsidienne s'en sert :
 > `chacha20poly1305`, auditée par NCC Group en 2020 sur une version
 > ancienne (0.3, la version employée est la 0.11). `argon2`, `hkdf`, `sha2`,
 > `zeroize` et `subtle` n'ont aucun audit connu. Elles sont épinglées à une
-> version exacte, validées par les vecteurs officiels et recoupées contre la
-> référence C d'Argon2 et contre OpenSSL dans les tests de l'hôte. **Un audit
+> version exacte, validées par les vecteurs officiels et recoupées, par
+> vecteurs versés au dépôt, contre la référence C d'Argon2 et contre OpenSSL
+> (engendrés une fois hors du dépôt). **Un audit
 > est exigé avant toute version 1.0.** Écrire soi-même ces primitives serait
 > pire.
+
+**Rust seulement, pas de C** (décidé par l'utilisateur le 2026-12-11) : aucune
+dépendance C, aucune liaison FFI, aucune crate `*-sys`, ni `cc` ni `bindgen`,
+y compris pour les tests et l'outillage ; `./check.sh` refuse tout arbre de
+dépendances qui en contient.
 
 ## Place dans Silex
 
@@ -127,7 +133,7 @@ Découpage et règles communes : [docs/plans/00-decoupage-et-regles.md](docs/pla
 ## Vérifier
 
 ```sh
-./check.sh            # tout : documents, fmt, clippy, tests, doc, no_std, fuzzing court, Miri
+./check.sh            # tout : documents, fmt, clippy, tests, doc, no_std, aucun C, fuzzing court, Miri
 ./check.sh --no-miri  # sans Miri, pour itérer vite
 ```
 

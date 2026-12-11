@@ -3,6 +3,27 @@
 Chaque version a son entrée, la plus récente en tête. Format :
 `## X.Y.Z — AAAA-MM-JJ · « titre »`.
 
+## 0.1.3 — 2026-12-11 · « Rien que du Rust »
+
+Décision de l'utilisateur du 2026-12-11 : « bibli rust... pas de C ! » (D28).
+
+- Aucun code C, aucune liaison FFI, aucune crate `*-sys`, ni `cc`, `cmake`,
+  `bindgen` ou `pkg-config` dans l'arbre de dépendances, développement et
+  construction compris : nouvelle étape de `check.sh` (`cargo tree` pour
+  l'hôte et pour `x86_64-unknown-none`), qui échoue sinon. Constat : l'arbre
+  construit n'en contient aucune ; `cpufeatures` ne tire `libc` que pour
+  aarch64 et loongarch, cibles non construites.
+- Vérification croisée **par vecteurs** : le lecteur Python indépendant, qui
+  appelait OpenSSL à chaque `check.sh` et dans l'intégration continue, quitte
+  le dépôt ; il a tourné une fois hors du dépôt (Python 3.14.10,
+  `cryptography` 50.0.2 sur OpenSSL 4.1.0, référence C `argon2` 20190702) et
+  ses sorties sont versées : `hkdf.txt`, `argon2id.txt` (outils et versions
+  en tête de chaque fichier) et le nouveau `coffres-lus.txt` (VWK, VK,
+  K_cat, K_wrap, chaque EK et chaque clair qu'il a dérivés des trois coffres
+  de test). Un nouveau test Rust retrouve chacune de ces valeurs.
+- L'intégration continue n'installe plus Python ni `cryptography`.
+- Conception D28, README, format §4 et §9, Q1 et plan O.1 alignés.
+
 ## 0.1.2 — 2026-12-11 · « Aucun survivant »
 
 Mutations du jalon O.1 : les 47 survivants de `cargo mutants` (410 mutants

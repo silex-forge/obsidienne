@@ -44,13 +44,6 @@ jobs:
             ~/.cargo/git
             target
           key: check-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
-      # Vérification croisée des vecteurs : OpenSSL par `cryptography`,
-      # version figée (celle de la machine qui a produit les vecteurs).
-      - name: Python et cryptography
-        run: |
-          python3 -m venv .venv-ci
-          .venv-ci/bin/pip install --quiet "cryptography==50.0.2"
-          echo "$PWD/.venv-ci/bin" >> "$GITHUB_PATH"
       - name: ./check.sh --no-miri
         env:
           CARGO_BUILD_JOBS: "4"

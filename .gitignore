@@ -18,6 +18,3 @@
 *.swp
 .DS_Store
 __pycache__/
-
-# Environnement Python de l'intégration continue
-/.venv-ci/

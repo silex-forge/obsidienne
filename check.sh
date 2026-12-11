@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Porte de qualité d'Obsidienne : documents, format, lints, tests,
-# documentation, construction sans `std`, vérification croisée des vecteurs,
-# fuzzing court, Miri. Chaque étape vérifie ce qui existe.
+# documentation, construction sans `std`, absence de code C, fuzzing court,
+# Miri. Chaque étape vérifie ce qui existe.
 # Usage : ./check.sh                    (tout)
 #         ./check.sh --no-miri          (sans Miri, pour itérer vite)
 #         ./check.sh --miri-only [crate] (Miri seul, d'une crate ou de toutes)
@@ -63,13 +63,22 @@ if [[ "$MODE" != "--miri-only" ]]; then
         cargo build --quiet -p "$lib" --target x86_64-unknown-none
     done
 
-    # Vérification croisée : les vecteurs versés dans tests/vecteurs/ sont
-    # recalculés par d'autres implémentations (référence C d'Argon2,
-    # OpenSSL par `cryptography`) ; les tests Rust les relisent.
-    if [[ -f tests/vecteurs/independant.py ]]; then
-        step "vecteurs recalculés par des implémentations indépendantes"
-        python3 -I tests/vecteurs/independant.py --check tests/vecteurs
-    fi
+    # Aucun code C (décision du 2026-12-11) : ni crate `*-sys`, ni liaison
+    # FFI, ni outil de construction de C (`cc`, `cmake`, `bindgen`,
+    # `pkg-config`), dépendances de développement et de construction
+    # comprises, pour l'hôte et pour la cible sans `std`. La vérification
+    # croisée passe par les vecteurs versés dans tests/vecteurs/.
+    step "aucun code C dans l'arbre de dépendances"
+    host="$(rustc -vV | sed -n 's/^host: //p')"
+    for target in "$host" x86_64-unknown-none; do
+        bad="$(cargo tree --workspace --all-features -e all --target "$target" \
+            --prefix none --format '{p}' | awk '{print $1}' | sort -u |
+            grep -E -- '-sys$|^(cc|cmake|bindgen|pkg-config|libc|vcpkg|openssl|autocfg-c)$' || true)"
+        if [[ -n "$bad" ]]; then
+            echo "code C ou FFI dans l'arbre pour $target : $bad" >&2
+            exit 1
+        fi
+    done
 
     # Fuzzing maison, déterministe : chaque cible tourne FUZZ_SECONDS
     # secondes, FUZZ_JOBS à la fois ; un échec affiche la graine du cas et

@@ -402,7 +402,7 @@ non auditées. Obsidienne les retient **à titre d'écart assumé**, compensé p
 les vecteurs officiels (RFC 9106, RFC 5869, RFC 8439 et le brouillon
 XChaCha20 de l'IRTF), une vérification croisée contre des implantations
 indépendantes (référence C d'Argon2, OpenSSL par la bibliothèque Python
-`cryptography`) figée en vecteurs, et la surface la plus étroite possible
+`cryptography`) figée en vecteurs engendrés hors du dépôt (D28), et la surface la plus étroite possible
 (chaque crate derrière un seul module). **Écart accepté le 2026-12-11** (Q1),
 crates épinglées exactement, **audit exigé avant toute 1.0**.
 *Raison* : rien de mieux n'existe en Rust `no_std` ; les implantations
@@ -663,6 +663,31 @@ hostiles loin d'`accountd` ; le cœur (O.1 à O.3) se fait sur l'hôte.
 
 **Décision** : Obsidienne n'ouvre jamais de connexion réseau, à aucun jalon.
 *Raison* : §1.4.
+
+### D28 — Rust seulement, aucun code C
+
+**Décision** (décidé par l'utilisateur le 2026-12-11 : « bibli rust... pas de
+C ! ») : aucune dépendance C, aucune liaison FFI, aucune crate `*-sys`, aucun
+`cc`, `cmake`, `bindgen` ni `pkg-config` dans l'arbre de dépendances, y compris
+en dépendance de développement ou de construction, et rien de tel dans
+`check.sh` ni l'intégration continue. `check.sh` le vérifie par `cargo tree`
+pour l'hôte et pour `x86_64-unknown-none`. La vérification croisée contre la
+référence C d'Argon2 et contre OpenSSL se fait **par vecteurs** : valeurs
+engendrées une fois hors du dépôt (outils et versions écrits dans chaque
+fichier et au [format §4](format.md#4-primitives-et-crates--état-daudit-vérifié)),
+versées comme vecteurs de test documentés, avec les vecteurs officiels des
+RFC ; aucun code C n'est compilé ni appelé par le projet.
+*Raison* : un coffre ne doit dépendre que de ce que la chaîne Rust vérifie ;
+une liaison C ferait entrer de l'`unsafe`, une seconde chaîne de
+construction et une surface d'attaque que les lints et Miri ne voient pas.
+*Écarté* : libsodium, la référence C d'Argon2 ou OpenSSL par FFI ; appeler
+OpenSSL depuis les tests (la version 0.1.1 le faisait par Python : retiré en
+0.1.3).
+*Coût si l'on se trompe* : la vérification croisée ne se rejoue pas
+d'elle-même ; changer une crate ou le format demande de réengendrer les
+vecteurs hors du dépôt. Constat : `cpufeatures` tire `libc` (déclarations FFI
+du C du système) seulement pour aarch64 et loongarch sous Linux, Android et
+Apple — aucune des cibles construites ; à surveiller si Silex vise aarch64.
 
 ## 12. Interfaces attendues des autres projets
 
