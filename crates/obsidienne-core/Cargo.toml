@@ -1,0 +1,15 @@
+[package]
+name = "obsidienne-core"
+description = "Moteur du coffre d'Obsidienne : automate, stockage, anti-retour, remise sur ticket (sans std)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+obsidienne-format = { path = "../obsidienne-format" }
+onyx-crypto.workspace = true
+
+[lints]
+workspace = true

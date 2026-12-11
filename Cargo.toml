@@ -6,12 +6,13 @@
 [workspace]
 resolver = "3"
 members = [
+    "crates/obsidienne-core",
     "crates/obsidienne-format",
     "crates/obsidienne-fuzz",
 ]
 
 [workspace.package]
-version = "0.2.2"
+version = "0.2.3"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 rust-version = "1.96"

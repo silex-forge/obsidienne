@@ -9,10 +9,10 @@ L'obsidienne est un verre volcanique noir et opaque, au tranchant le plus
 fin : on y voit son reflet, jamais à travers. Une application qui s'adresse au
 coffre voit sa demande aboutir ; elle ne voit jamais le coffre.
 
-**État : 0.2.2 — jalon O.1 clos, sur l'hôte ; la cryptographie vient
-d'Onyx 0.7.1, corrigé après sa relecture adverse, dont Obsidienne ne
-compile que les familles qu'elle emploie ; dérivations encadrées, donc
-coffres de test réengendrés.** Ce dépôt contient la conception (modèle de menace, architecture,
+**État : 0.2.3 — jalon O.1 clos, jalon O.2 (moteur du coffre) commencé :
+tâche 1, stockage et compteur simulés ; la cryptographie vient d'Onyx
+0.7.1, corrigé après sa relecture adverse, dont Obsidienne ne compile que
+les familles qu'elle emploie.** Ce dépôt contient la conception (modèle de menace, architecture,
 cryptographie), la spécification du format du coffre, les questions ouvertes,
 le plan des jalons, et le premier code : `obsidienne-format` (le format v1 :
 hiérarchie de clés, en-tête, clé de récupération facultative, catalogue,
@@ -26,7 +26,9 @@ dans [`onyx.rev`](onyx.rev) et recoupée par `./check.sh`, avec ses seules
 fonctionnalités `password`, `kdf`, `aead`, `random` et `hash`. Six heures de
 fuzzing (plus de sept milliards de cas) sans un défaut, aucun mutant
 survivant hors deux équivalents, Miri vert. Rien ne s'installe encore sur
-Silex : le moteur du coffre est le jalon O.2.
+Silex : le moteur du coffre est le jalon O.2, dont `obsidienne-core` porte
+pour l'instant le stockage typé et borné (`Store`, `MemStore` qui simule
+coupures et pannes) et le compteur anti-retour (`Counter`, `MemCounter`).
 
 ## Pourquoi c'est différent
 

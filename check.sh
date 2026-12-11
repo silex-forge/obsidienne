@@ -28,7 +28,7 @@ export RUST_TEST_THREADS="${RUST_TEST_THREADS:-2}"
 MIRI_TOOLCHAIN="${MIRI_TOOLCHAIN:-nightly-2026-12-06}"
 # Crates passées sous Miri : la bibliothèque du format (le banc de fuzzing ne
 # fait qu'appeler son code ; Onyx passe sous Miri dans son propre dépôt).
-MIRI_PACKAGES=(obsidienne-format)
+MIRI_PACKAGES=(obsidienne-format obsidienne-core)
 
 step() { printf '\n== %s\n' "$*"; }
 # Miri, fuzzing et fichiers de travail : voir scripts/porte.sh.
@@ -94,7 +94,7 @@ if [[ "$MODE" != "--miri-only" ]]; then
     # seule une construction pour une cible sans `std` prouve que la
     # bibliothèque, et Onyx avec elle, restent `no_std` + `alloc`.
     step "construction no_std (x86_64-unknown-none)"
-    cargo build --locked --quiet -p obsidienne-format --target x86_64-unknown-none
+    cargo build --locked --quiet -p obsidienne-format -p obsidienne-core --target x86_64-unknown-none
 
     # Aucun code C (décision du 2026-12-11) : ni crate `*-sys`, ni liaison
     # FFI, ni outil de construction de C (`cc`, `cmake`, `bindgen`,

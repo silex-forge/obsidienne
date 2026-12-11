@@ -60,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        crate: [obsidienne-format]
+        crate: [obsidienne-format, obsidienne-core]
     steps:
       - uses: actions/checkout@v4
       - name: Chaîne nocturne et Miri

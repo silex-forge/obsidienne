@@ -131,6 +131,16 @@ pub fn uniform_below(bound: u32, rng: &mut dyn RandomSource) -> Result<u32, GenE
 13. **Outil hôte** — tests d'intégration de `obsidienne new/add/list/export/import`
     sur un dossier de test, avec une VSK de démonstration.
 
+## Avancement
+
+| Tâche | Version | État |
+|---|---|---|
+| 1. Stockage et compteur simulés | 0.2.3 | fait : `store` (noms typés et analysés strictement, lecture et liste bornées par l'appelant), `MemStore` (coupure après la n-ième opération qui modifie ; état après panne : tout gardé, tout perdu depuis la dernière synchronisation, ou contenus non synchronisés tronqués), `counter` (`MemCounter`, panne simulée) |
+
+`Store::read` prend une borne en octets (`max`) plutôt qu'un `Budget` : le
+moteur la tire du format (`limits`) fichier par fichier ; `Store::list` en
+prend une en nombre de noms.
+
 ## Tests d'attaque
 
 `attaque_v1_demande_sans_ticket`, `attaque_v2_identite_etrangere`,

@@ -3,6 +3,30 @@
 Chaque version a son entrée, la plus récente en tête. Format :
 `## X.Y.Z — AAAA-MM-JJ · « titre »`.
 
+## 0.2.3 — 2026-12-11 · « Le dossier »
+
+Jalon O.2, tâche 1 : stockage et compteur simulés, dans la nouvelle crate
+`obsidienne-core` (`no_std` + `alloc`, sans `unsafe`).
+
+- `Store` : dossier du coffre aux noms **typés** (`head`, `head.new`,
+  `e/<id>-<version>`), analysés strictement (`FileName::parse` : hexadécimal
+  minuscule, longueurs exactes, version non nulle) ; lecture bornée en
+  octets et liste bornée en nombre de noms par l'appelant (un dossier
+  hostile est refusé, `TooLarge`, sans rien ajouter) ; création exclusive,
+  remplacement atomique, synchronisation explicite.
+- `MemStore` : coupure après la n-ième opération qui modifie (la suivante
+  et toute lecture échouent, l'état reste figé) ; état du disque après une
+  panne selon ce qui avait été synchronisé (`Crash::Kept`, `Lost`, `Torn` :
+  contenus non synchronisés tronqués). Servira à explorer chaque point de
+  coupure (tâche 4).
+- `Counter` et `MemCounter` : dernier enregistrement anti-retour, panne
+  simulée.
+- Aucune erreur ne porte le contenu d'un fichier ; messages en français.
+- Porte : `obsidienne-core` sous Miri, construit pour `x86_64-unknown-none`,
+  dans la CI de Miri et dans les mutations.
+- Mutations du moteur : 50 mutants, 45 tués, 5 non viables, aucun survivant.
+- README et plan O.2 (section « Avancement ») à jour.
+
 ## 0.2.2 — 2026-12-11 · « Le cadre »
 
 Obsidienne passe à Onyx 0.7.1, corrigé de sa relecture adverse
