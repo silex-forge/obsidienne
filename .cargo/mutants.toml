@@ -1,0 +1,9 @@
+# Mutations (`cargo mutants`) des deux bibliothèques. Les tests d'attaque,
+# d'effacement, de propriétés et de vecteurs vivent dans `obsidienne-fuzz` :
+# tous les tests de l'espace de travail jugent chaque mutant.
+examine_globs = ["crates/obsidienne-crypto/src/**", "crates/obsidienne-format/src/**"]
+test_workspace = true
+# La boucle d'Argon2id par octet de l'en-tête renforcé (28 s) est sautée :
+# ses chemins sont couverts par `reinforced_head_and_recovery` et
+# `attaque_v18_parametres_argon2`.
+additional_cargo_test_args = ["--", "--skip", "attaque_v13_octet_change_renforce"]

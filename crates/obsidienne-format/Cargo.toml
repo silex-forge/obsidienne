@@ -1,0 +1,15 @@
+[package]
+name = "obsidienne-format"
+description = "Format v1 du coffre d'Obsidienne : encodage canonique, en-tête, catalogue, entrées, anti-retour"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+obsidienne-crypto = { path = "../obsidienne-crypto" }
+zeroize.workspace = true
+
+[lints]
+workspace = true

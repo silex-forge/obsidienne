@@ -331,8 +331,11 @@ paramètres sont dans l'en-tête authentifié.
 pour qui craint la session ouverte ou un mot de passe de session vu.
 *Écarté* : renforcement obligatoire (D6).
 *Coût si l'on se trompe* : une phrase oubliée **perd le coffre** — la clé de
-récupération des comptes ([CPT] §12) ne rouvre que VSK ; l'interface le dit à
-l'activation (Q11).
+récupération des comptes ([CPT] §12) ne rouvre que VSK. D'où (Q11, tranchée le
+2026-12-11) une **clé de récupération du coffre**, facultative, proposée à
+l'activation : 32 octets aléatoires montrés une fois, qui ouvrent avec VSK une
+seconde enveloppe de VK ([`format.md`](format.md) §5.1.1). Sans elle, la phrase
+oubliée perd le coffre, et l'interface le dit.
 
 ### 4.1 Automate du coffre (O.2)
 
@@ -400,8 +403,8 @@ les vecteurs officiels (RFC 9106, RFC 5869, RFC 8439 et le brouillon
 XChaCha20 de l'IRTF), une vérification croisée contre des implantations
 indépendantes (référence C d'Argon2, OpenSSL par la bibliothèque Python
 `cryptography`) figée en vecteurs, et la surface la plus étroite possible
-(chaque crate derrière un seul module). La question est posée au propriétaire
-(Q1), comme Géode l'a fait pour ses signatures.
+(chaque crate derrière un seul module). **Écart accepté le 2026-12-11** (Q1),
+crates épinglées exactement, **audit exigé avant toute 1.0**.
 *Raison* : rien de mieux n'existe en Rust `no_std` ; les implantations
 auditées d'Argon2id (libsodium, la référence C) sont en C et feraient entrer de
 l'`unsafe` et une chaîne de construction C dans `vaultd`.
@@ -458,7 +461,9 @@ service marqué `secret`, pas de pagination sur disque (X7).
 *Écarté* : verrouillage des pages en mémoire (`mlock`) : Silex n'a pas de
 pagination sur disque (à confirmer, X7).
 *Coût si l'on se trompe* : des copies laissées par le compilateur ou une crate
-tierce (Q9) ; la mesure est faite sous Miri sur l'hôte (V9).
+tierce (Q9) ; la mesure, faite sur l'hôte hors Miri (la pile morte ne se
+relit que sur la machine), ne trouve aucune copie après les dérivations
+d'Obsidienne (V9).
 
 ## 6. Format et stockage
 

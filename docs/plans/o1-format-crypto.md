@@ -27,7 +27,7 @@ Obsidienne.
   fixe, allocateur de test qui compte, binaire `obsidienne-fuzz` (cibles),
   binaire `obsidienne-vecteurs` (imprime les valeurs à recouper) ; tests
   `vecteurs`, `attaques`, `bornes_allocation`, `proprietes`, `effacement`.
-- `tests/vecteurs/` : `argon2id.txt`, `hkdf.txt`, `xchacha.txt` et le script
+- `tests/vecteurs/` : `argon2id.txt`, `hkdf.txt`, `coffres.txt` et le script
   de vérification indépendant `independant.py` (Python, `cryptography`).
 - `docs/dependencies.md` : `chacha20poly1305`, `hkdf`, `sha2`, `argon2`,
   `zeroize`, `subtle` et leurs dépendances transitives, avec l'état d'audit du
@@ -118,7 +118,9 @@ pub fn check_rollback(stored: Option<&RollbackRecord>, head: &[u8]) -> Result<Ro
 5. **Types secrets** — test `secret_efface_a_la_liberation` : un allocateur
    de test garde les blocs libérés et vérifie qu'ils sont à zéro après `drop`
    de `Key32` (dans une `Box`) et de `SecretBytes` ; `Debug` n'imprime pas le
-   contenu ; mesure de Q9 (copie de pile après `hkdf_sha512`) consignée.
+   contenu ; mesure de Q9 (copie de pile après `hkdf_sha512`) consignée :
+   test hors Miri qui cherche la clé dérivée dans la pile morte, sans puis
+   avec le nettoyage de pile (`scrub_stack`) que les dérivations appellent.
 6. **Hiérarchie** — `vwk` et `derive` contre `hkdf.txt` ; drapeau
    `REINFORCED` changé → autre VWK ; `reinforced` absent ≠ présent.
 7. **Lecteur et écrivain canoniques** — entiers, sections à étiquettes
@@ -139,7 +141,12 @@ pub fn check_rollback(stored: Option<&RollbackRecord>, head: &[u8]) -> Result<Ro
     tour ; ordre des vérifications : un en-tête aux paramètres hors bornes
     ne lance jamais Argon2id (compteur d'appels de test) ; `seal_head` /
     `open_head` aller-retour, ordinaire et renforcé ; mauvaise VSK ou mauvaise
-    phrase → `Authentication`.
+    phrase → `Authentication`. **Récupération** (format §5.1.1, Q11) :
+    `open_head_recovery` avec la bonne clé rend la même VK ; mauvaise clé →
+    `Authentication` ; coffre sans `RECOVERY` → `NoRecovery` ; `RECOVERY` sans
+    `REINFORCED` → `FlagConflict` ; emplacement non nul sans le drapeau →
+    `Reserved` ; la phrase ne rouvre pas l'enveloppe de récupération ni
+    l'inverse (clés distinctes).
 12. **Entrées** — `seal_entry` / `open_entry` ; `wrap_entry_key` ; empreinte
     vérifiée avant le déchiffrement ; `WrongVault`, `WrongEntry`,
     `DigestMismatch`, `KindMismatch` ; sections réservées → `Reserved`.

@@ -3,6 +3,62 @@
 Chaque version a son entrée, la plus récente en tête. Format :
 `## X.Y.Z — AAAA-MM-JJ · « titre »`.
 
+## 0.1.1 — 2026-12-11 · « Premier éclat »
+
+Premier code du jalon O.1, sur l'hôte, et décisions du contrôleur versées.
+
+- Décisions : clé de récupération facultative du coffre renforcé prévue dès
+  le format v1 (Q11, nouvel emplacement d'enveloppe, drapeau `RECOVERY`,
+  §5.1.1) ; écart d'audit des crates RustCrypto accepté et écrit dans le
+  README (Q1 : versions épinglées exactement, vecteurs officiels,
+  vérification croisée, audit exigé avant toute 1.0) ; aucune liste de mots
+  embarquée, la liste est un paramètre du générateur de phrases (Q3) ;
+  révocation de lecture unique inscrite comme exigence envers Basalte (Q13).
+- Format : en-tête porté à 252 octets fixes (emplacement de récupération),
+  enveloppes de VK liées à l'en-tête sans la génération (`W`) pour être
+  recopiées d'une écriture à l'autre.
+- Espace de travail Cargo (édition 2024, Rust 1.96.0), lints stricts
+  (`unsafe` refusé, arithmétique, indexation, `unwrap` et conversions
+  interdits hors tests), dépendances épinglées et listées dans
+  `docs/dependencies.md`.
+- `obsidienne-crypto` (`no_std`, sans `unsafe`) : XChaCha20-Poly1305,
+  HKDF-SHA-512 à morceaux, Argon2id borné, SHA-256, comparaison à temps
+  constant, clés effacées à la libération, balayage de la pile après chaque
+  dérivation ; dérivations de VWK, RWK, K_cat, K_wrap et de la clé d'export.
+  Vecteurs officiels : RFC 8439, brouillon XChaCha A.3.1, RFC 5869 (A.1 à
+  A.3), RFC 9106.
+- `obsidienne-format` (`no_std`, sans `unsafe`) : textes, identifiants
+  d'application et origines canoniques, remplissage à 256 octets, catalogue,
+  corps et fichiers d'entrée, en-tête ordinaire et renforcé avec
+  récupération, anti-retour arrière ; l'encodeur redécode ce qu'il écrit ;
+  décodage sous compteur de travail, longueurs bornées avant allocation.
+  17 tests de règles (refus un par un, troncatures à chaque octet, liaisons
+  d'une entrée à son coffre, son identifiant et sa version).
+- `obsidienne-fuzz` (hôte) : fuzzing maison déterministe (générateur et
+  mutations repris de Géode), six cibles à propriétés fortes (un fichier
+  authentifié muté n'est accepté que s'il est intact ; tout décodage accepté
+  se réencode octet pour octet ; textes et liens égaux à des prédicats de
+  référence écrits autrement) ; trois coffres de test déterministes.
+- Tests d'attaque V12 à V18 (retour arrière, fourche, entrée ancienne,
+  chaque octet changé, troncatures, longueurs extrêmes, entrée échangée, clé
+  déplacée, autre coffre, corps substitué, paramètres d'Argon2id de 4 Gio),
+  aucun clair dans les octets écrits ; mémoire bornée sous un allocateur qui
+  compte ; 2 × 10 000 allers-retours à graine fixe.
+- Effacement mesuré (Q9, fermée) : la crate `hkdf` nue laisse cinq copies de
+  la clé dérivée dans la pile morte, la dérivation d'Obsidienne aucune ; les
+  blocs libérés des types secrets sont à zéro.
+- Vérification croisée : `tests/vecteurs/independant.py`, lecteur Python
+  écrit d'après la spécification seule (HChaCha20 recalculé et validé contre
+  le brouillon, OpenSSL par `cryptography`), ouvre les trois coffres de test ;
+  vecteurs HKDF d'OpenSSL et Argon2id de la référence C retrouvés par
+  Obsidienne ; coffres de test figés octet pour octet.
+- Défaut trouvé : rustc 1.96.0 plante (SIGILL) en compilant le moteur AVX2 de
+  `poly1305` pour `x86_64-unknown-none` ; moteurs portables forcés sur cette
+  cible (`.cargo/config.toml`).
+- `check.sh` et intégration continue complets (documents, fmt, clippy,
+  tests, documentation, construction `x86_64-unknown-none`, vérification
+  croisée, fuzzing court, Miri par crate).
+
 ## 0.1.0 — 2026-12-11 · « La pierre noire »
 
 Naissance d'Obsidienne, le coffre de mots de passe de Silex : conception,

@@ -21,8 +21,9 @@ calculée ; l'export ne contient aucun clair.
   (trait d'horloge monotone), `store` (trait de stockage), `export`,
   `throttle` (barème des délais de la phrase renforcée).
 - `crates/obsidienne-gen` (`no_std` + `alloc`) : `password`, `passphrase`,
-  `wordlist` (liste longue de l'EFF si sa licence est confirmée, Q3),
-  `entropy`.
+  `wordlist` (interface de liste : la liste est un **paramètre**, validée à
+  la construction ; **aucune liste n'est embarquée** tant que sa licence n'est
+  pas confirmée, Q3), `entropy`.
 - Outil hôte `obsidienne` (crate `obsidienne-cli`, `std`) : `new`, `add`,
   `list`, `show` (après confirmation), `generate`, `export`, `import`,
   `inspect` (en-tête en clair seulement) sur un dossier ; la VSK de l'hôte est
@@ -119,8 +120,10 @@ pub fn uniform_below(bound: u32, rng: &mut dyn RandomSource) -> Result<u32, GenE
     `generateur_uniforme` (χ² sur 10⁶ tirages, seuil à 99,9 %) ;
     entropie calculée = `longueur × log2(|alphabet|)` arrondie vers le bas au
     dixième ; classes exigées toutes présentes sans biais (tirage par rejet
-    du mot entier) ; liste de mots : 7 776 mots distincts, préfixe-libre ou
-    séparateur obligatoire.
+    du mot entier) ; `WordList::new` refuse une liste de moins de 2 mots, un
+    doublon, un mot vide ou non conforme, et exige un séparateur si la liste
+    n'est pas sans préfixe ; tests sur une liste de démonstration fabriquée
+    dans le test (aucune liste tierce).
 12. **Export et import** — format §6 figé ici (document mis à jour dans le
     même commit) ; aller-retour ; `export_sans_clair` ; import d'un export
     → nouvelles EK et nouveaux identifiants, même contenu ; export hostile

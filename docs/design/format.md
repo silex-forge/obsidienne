@@ -136,14 +136,14 @@ Vérifié le 2026-12-11 à partir des sources publiques citées ; « aucun audit
 connu » veut dire : rien trouvé dans le dépôt, la documentation de la crate,
 ses tickets ni la base RustSec.
 
-| Primitive | Norme | Crate | Version visée | Audit | Avis RustSec |
+| Primitive | Norme | Crate | Version épinglée | Audit | Avis RustSec |
 |---|---|---|---|---|---|
-| XChaCha20-Poly1305 | RFC 8439 + draft-irtf-cfrg-xchacha-03 | `chacha20poly1305` (RustCrypto) | 0.11 (publiée le 2026-06-28) | **NCC Group, rapport public du 2020-02-26**, sur la série 0.3 — voir ci-dessous | aucun pour `chacha20poly1305` ; `chacha20` : RUSTSEC-2019-0029 (débordement du compteur, 2019, versions anciennes) |
-| HKDF-SHA-512 | RFC 5869 | `hkdf` (RustCrypto) | 0.13 | aucun audit connu | aucun |
-| SHA-256, SHA-512 | FIPS 180-4 | `sha2` (RustCrypto) | 0.11 | aucun audit connu | aucun |
-| Argon2id v0x13 | RFC 9106 | `argon2` (RustCrypto) | 0.6 (publiée le 2026-08-27) | **jamais audité** | aucun ; `blake2` (employée par `argon2`) : RUSTSEC-2019-0019 (HMAC-BLAKE2, 2019, versions anciennes, chemin non employé) |
-| effacement | — | `zeroize` (RustCrypto) | 1.9 | aucun audit connu | aucun |
-| temps constant | — | `subtle` (dalek) | 2.6 | aucun audit propre connu | — |
+| XChaCha20-Poly1305 | RFC 8439 + draft-irtf-cfrg-xchacha-03 | `chacha20poly1305` (RustCrypto) | `=0.11.0` (publiée le 2026-06-28) | **NCC Group, rapport public du 2020-02-26**, sur la série 0.3 — voir ci-dessous | aucun pour `chacha20poly1305` ; `chacha20` : RUSTSEC-2019-0029 (débordement du compteur, 2019, versions anciennes) |
+| HKDF-SHA-512 | RFC 5869 | `hkdf` (RustCrypto) | `=0.13.0` | aucun audit connu | aucun |
+| SHA-256, SHA-512 | FIPS 180-4 | `sha2` (RustCrypto) | `=0.11.3` | aucun audit connu | aucun |
+| Argon2id v0x13 | RFC 9106 | `argon2` (RustCrypto) | `=0.6.0` (publiée le 2026-08-27) | **jamais audité** | aucun ; `blake2` (employée par `argon2`) : RUSTSEC-2019-0019 (HMAC-BLAKE2, 2019, versions anciennes, chemin non employé) |
+| effacement | — | `zeroize` (RustCrypto) | `=1.9.2` | aucun audit connu | aucun |
+| temps constant | — | `subtle` (dalek) | `=2.6.1` | aucun audit propre connu | — |
 
 Détail :
 
@@ -164,8 +164,10 @@ Détail :
 - **`hkdf`** — aucun audit connu ; ticket ouvert [S16] : `expand_multi_info`
   laisse sur la pile une copie du dernier bloc de sortie, et la crate n'a pas
   d'option `zeroize` (0.12.4 et 0.13.0). Obsidienne n'appelle que `expand`
-  sur des sorties de 32 octets ; l'effet sur ce chemin est à mesurer à O.1
-  (Q9).
+  sur des sorties de 32 octets. **Mesuré à O.1 (Q9)** : après une
+  dérivation par la crate nue, cinq copies de la clé dérivée restent dans la
+  pile morte ; après `hkdf_sha512` d'Obsidienne, qui balaie 16 Kio de pile
+  après chaque dérivation, aucune (test `effacement::pile_morte_apres_hkdf`).
 - **`zeroize`** — aucun audit trouvé (recherche « audit » dans les tickets de
   `RustCrypto/utils` : aucun résultat) ; écritures volatiles et barrières
   d'optimisation en assembleur en ligne, selon sa documentation.
@@ -210,7 +212,7 @@ décodeur compare l'en-tête du fichier à l'enregistrement du catalogue.
 |---|---|---|---|
 | 0 | 8 | magique `"OBSIDIEN"` | `BadMagic` |
 | 8 | 2 | version = 1 | `UnsupportedVersion` |
-| 10 | 2 | drapeaux : bit 0 `REINFORCED` | autre bit → `UnknownFlags` |
+| 10 | 2 | drapeaux : bit 0 `REINFORCED`, bit 1 `RECOVERY` | autre bit → `UnknownFlags` ; `RECOVERY` sans `REINFORCED` → `FlagConflict` |
 | 12 | 4 | réservé = 0 | `Reserved` |
 | 16 | 16 | `vault_uuid` (aléatoire) | tout à zéro → `Reserved` |
 | 32 | 8 | `generation` ≥ 1 | `BadGeneration` |
@@ -220,15 +222,40 @@ décodeur compare l'en-tête du fichier à l'enregistrement du catalogue.
 | 52 | 12 | réservé = 0 | `Reserved` |
 | 64 | 16 | `kdf_salt` | non nul si renforcé, nul sinon → `KdfParams` |
 | 80 | 24 | `vk_nonce` | — |
-| 104 | 48 | `vk_sealed` = `seal(VWK, vk_nonce, head[0..80], VK)` | `Authentication` |
-| 152 | 24 | `cat_nonce` | — |
-| 176 | 4 | `cat_len` | `cat_len − 16` multiple de 256, ≥ 256, ≤ `MAX_CATALOGUE_PLAIN` → `BadLength` |
-| 180 | `cat_len` | `cat_sealed` = `seal(K_cat, cat_nonce, head[0..180], catalogue)` | `Authentication` |
+| 104 | 48 | `vk_sealed` = `seal(VWK, vk_nonce, "OBSVKWRP" ‖ W, VK)` | `Authentication` |
+| 152 | 24 | `rec_nonce` | nul si `RECOVERY` est absent → `Reserved` |
+| 176 | 48 | `rec_sealed` = `seal(RWK, rec_nonce, "OBSRECOV" ‖ W, VK)` | nul si `RECOVERY` est absent → `Reserved` ; sinon `Authentication` |
+| 224 | 24 | `cat_nonce` | — |
+| 248 | 4 | `cat_len` | `cat_len − 16` multiple de 256, ≥ 256, ≤ `MAX_CATALOGUE_PLAIN` → `BadLength` |
+| 252 | `cat_len` | `cat_sealed` = `seal(K_cat, cat_nonce, head[0..252], catalogue)` | `Authentication` |
 
-Taille exacte : `180 + cat_len` (`Truncated`, `TrailingBytes`). L'ordre des
+`W = head[0..32] ‖ head[40..80]` : l'en-tête en clair **sans la génération**.
+Les enveloppes de VK ne changent donc pas d'une écriture à l'autre : `vaultd`
+les recopie telles quelles (il ne garde ni la phrase ni la clé de
+récupération) ; seul le catalogue, dont les données associées couvrent tout ce
+qui le précède, génération comprise, est rescellé à chaque écriture.
+
+Taille exacte : `252 + cat_len` (`Truncated`, `TrailingBytes`). L'ordre des
 vérifications est fixé : magique, version, longueur minimale, champs en
 clair, paramètres, **puis** seulement Argon2id et `open` — un en-tête mal
 formé ne coûte jamais d'Argon2id (V18).
+
+### 5.1.1 Clé de récupération du coffre renforcé (facultative)
+
+Décidée le 2026-12-11 (Q11). Un coffre renforcé peut porter une seconde
+enveloppe de VK, ouverte par une **clé de récupération** `RK` : 32 octets
+aléatoires tirés par `vaultd` à l'activation, montrés une fois (base 32 de
+Crockford, 13 groupes de 4 caractères), jamais rangés.
+
+```
+RWK = HKDF-SHA-512(sel = vault_uuid, IKM = VSK ‖ RK, info = "obsidienne.recovery.v1", L = 32)
+```
+
+`RK` n'est **jamais dérivable** de la phrase ni de VSK (tirée au hasard) ; la
+récupération exige aussi VSK (la session) : une clé de récupération volée seule
+n'ouvre rien. Sans `RECOVERY`, l'emplacement est nul et toute ouverture par
+récupération est refusée (`NoRecovery`). Ouvrir par récupération rend VK ;
+choisir une nouvelle phrase réenveloppe VK (O.2).
 
 ### 5.2 Clair remplissé
 
@@ -361,8 +388,8 @@ l'empreinte de l'enregistrement (`DigestMismatch`).
 ## 8. Écriture
 
 1. Écrire chaque nouveau fichier d'entrée, puis le synchroniser.
-2. Écrire `head.new` complet (génération + 1, nouveaux nonces pour VK et le
-   catalogue), le synchroniser.
+2. Écrire `head.new` complet (génération + 1, enveloppes de VK recopiées, catalogue
+   rescellé sous un nouveau nonce), le synchroniser.
 3. `rename(head.new, head)` remplaçant (atomique dans Ardoise).
 4. Ranger `(génération, empreinte)` chez `accountd`.
 5. Effacer les fichiers d'entrée qu'aucun enregistrement ne cite plus.
@@ -372,14 +399,15 @@ effacés à l'ouverture suivante) ; après 3, la nouvelle.
 
 ## 9. Vecteurs de test
 
-Produits à O.1 dans `tests/vecteurs/` (fichiers texte, une valeur par ligne,
+Produits à O.1 dans `tests/vecteurs/` (fichiers texte, blocs `clé = valeur`,
 hexadécimal), **marqués comme vecteurs de test** : aucune clé ni aucun mot de
-passe réel, des valeurs de démonstration (`VSK` = `00 01 02 … 1f`, phrase
-« vecteur de test, pas un secret »).
+passe réel, des valeurs de démonstration tirées d'un générateur à graine fixe.
+Les vecteurs officiels des primitives (RFC 8439, RFC 5869 A.1 à A.3,
+RFC 9106 §5.3, brouillon XChaCha A.3.1) sont dans les tests de
+`obsidienne-crypto`.
 
-| Fichier | Contenu | Produit par |
-|---|---|---|
-| `argon2id.txt` | RFC 9106 §5.3 ; paramètres d'Obsidienne (64 Mio, t = 3, p = 4 ; 256 Mio, t = 3, p = 4) | référence C (`argon2`), recoupée par OpenSSL |
-| `hkdf.txt` | RFC 5869 A.1 à A.3 (SHA-256) ; VWK, K_cat, K_wrap des coffres de test (SHA-512) | Python `cryptography` |
-| `xchacha.txt` | draft-irtf-cfrg-xchacha-03 §A.3 ; `seal` des en-têtes de test | script indépendant |
-| `coffres/` | trois coffres complets (vide, ordinaire, renforcé), octet par octet | `obsidienne-fuzz`, relus par le script indépendant |
+| Fichier | Contenu | Produit par | Relu par |
+|---|---|---|---|
+| `argon2id.txt` | quatre cas aux paramètres d'Obsidienne (64 Mio, t = 3, p = 1 et 4 ; 64 Mio, t = 4, p = 2, phrase accentuée ; 256 Mio, t = 3, p = 4, le défaut) | référence C (`argon2`), recoupée par OpenSSL à la production | Obsidienne ; OpenSSL à chaque `check.sh` |
+| `hkdf.txt` | huit dérivations de la hiérarchie (VWK ordinaire, renforcée, avec récupération ; RWK ; K_cat ; K_wrap ; K_exp ; sel vide) | OpenSSL (`cryptography`) | Obsidienne ; OpenSSL |
+| `coffres.txt` | les trois coffres de test (ordinaire, renforcé, renforcé avec récupération), `head` et entrées octet par octet, avec VSK, phrase, RK et VK attendue | `obsidienne-vecteurs` | `independant.py` (lecteur écrit d'après cette spécification seule : HChaCha20 recalculé et validé contre le brouillon, ChaCha20-Poly1305, HKDF et Argon2id d'OpenSSL) ; Obsidienne réécrit le fichier à l'identique (format figé) |

@@ -1,0 +1,20 @@
+[package]
+name = "obsidienne-fuzz"
+description = "Propriétés, fuzzing déterministe, vecteurs et attaques d'Obsidienne sur l'hôte"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+obsidienne-crypto = { path = "../obsidienne-crypto" }
+obsidienne-format = { path = "../obsidienne-format" }
+
+[lints]
+workspace = true
+
+# Mesure de Q9 : la crate nue, comparée à la dérivation d'Obsidienne.
+[dev-dependencies]
+hkdf.workspace = true
+sha2.workspace = true

@@ -9,11 +9,15 @@ L'obsidienne est un verre volcanique noir et opaque, au tranchant le plus
 fin : on y voit son reflet, jamais à travers. Une application qui s'adresse au
 coffre voit sa demande aboutir ; elle ne voit jamais le coffre.
 
-**État : 0.1.0 — conception et plans, pas encore de code.** Ce dépôt contient
-la conception (modèle de menace, architecture, cryptographie), la première
-spécification du format du coffre, les questions ouvertes et le plan des
-jalons. Rien ne se construit ni ne s'installe encore ; le premier code
-viendra avec le jalon O.1 (format et cryptographie, sur l'hôte).
+**État : 0.1.1 — jalon O.1 en cours, sur l'hôte.** Ce dépôt contient la
+conception (modèle de menace, architecture, cryptographie), la spécification
+du format du coffre, les questions ouvertes, le plan des jalons, et le premier
+code : `obsidienne-crypto` (les primitives auditées ou épinglées, derrière une
+interface étroite, vérifiées sur les vecteurs officiels) et
+`obsidienne-format` (le format v1 : en-tête, clé de récupération facultative,
+catalogue, entrées, remplissage, anti-retour arrière, décodage strict). Rien
+ne s'installe encore sur Silex ; le fuzzing, les mutations et Miri du jalon
+O.1 sont en cours.
 
 ## Pourquoi c'est différent
 
@@ -50,8 +54,17 @@ confiance** que seule la couche système peut dessiner. Obsidienne s'en sert :
 - **Aucun serveur, aucun réseau** : rien à voler à distance.
 - **Cryptographie connue, jamais maison** : XChaCha20-Poly1305, HKDF-SHA-512,
   Argon2id, SHA-256, par les crates RustCrypto, dans des bibliothèques
-  `no_std` sans `unsafe`. L'état d'audit réel de chacune est écrit, y compris
-  ce qui n'est **pas** audité ([format, §4](docs/design/format.md#4-primitives-et-crates--état-daudit-vérifié)).
+  `no_std` sans `unsafe`. L'état d'audit réel de chacune est écrit
+  ([format, §4](docs/design/format.md#4-primitives-et-crates--état-daudit-vérifié)).
+
+> **Écart assumé : primitives RustCrypto non auditées à ce jour**, sauf
+> `chacha20poly1305`, auditée par NCC Group en 2020 sur une version
+> ancienne (0.3, la version employée est la 0.11). `argon2`, `hkdf`, `sha2`,
+> `zeroize` et `subtle` n'ont aucun audit connu. Elles sont épinglées à une
+> version exacte, validées par les vecteurs officiels et recoupées contre la
+> référence C d'Argon2 et contre OpenSSL dans les tests de l'hôte. **Un audit
+> est exigé avant toute version 1.0.** Écrire soi-même ces primitives serait
+> pire.
 
 ## Place dans Silex
 
@@ -107,16 +120,19 @@ Découpage et règles communes : [docs/plans/00-decoupage-et-regles.md](docs/pla
 - [Questions ouvertes](docs/design/questions-ouvertes.md), chacune avec sa
   recommandation.
 - [Plans des jalons](docs/plans/00-decoupage-et-regles.md).
+- [Dépendances à l'exécution](docs/dependencies.md) : versions épinglées,
+  licences, état d'audit.
 - [Journal des versions](CHANGELOG.md).
 
 ## Vérifier
 
 ```sh
-./check.sh   # liens et ancres des documents, version, journal, aucun chemin de machine
+./check.sh            # tout : documents, fmt, clippy, tests, doc, no_std, fuzzing court, Miri
+./check.sh --no-miri  # sans Miri, pour itérer vite
 ```
 
-La porte grandira avec le code (format, lints, tests, Miri, fuzzing) au
-jalon O.1.
+La chaîne stable vient de `rust-toolchain.toml` (1.96.0) ; Miri tourne sur
+une chaîne nocturne figée (`nightly-2026-12-06`).
 
 ## Licence
 

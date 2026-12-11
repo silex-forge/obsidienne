@@ -22,7 +22,13 @@ C (libsodium, référence).
 - (c) Financer ou attendre un audit d'`argon2` avant O.4 (premier usage sur
   Silex).
 
-**Recommandation : (a) maintenant, et (c) avant la 1.0.** Argon2id ne sert
+**Tranchée le 2026-12-11 : (a), et (c) avant toute 1.0.** Écart assumé,
+écrit en clair dans le README ; crates épinglées exactement (format §4) ;
+vecteurs officiels ; vérification croisée contre la référence C d'Argon2 et
+contre OpenSSL dans les tests de l'hôte ; audit exigé avant toute 1.0. Pour le
+bloc laissé sur la pile par `hkdf` : voir Q9.
+
+Recommandation d'origine : (a) maintenant, et (c) avant la 1.0. Argon2id ne sert
 qu'au coffre renforcé et à l'export ; le coffre ordinaire n'en dépend pas
 directement (c'est `accountd` qui l'emploie, avec la même crate : la question
 vaut aussi pour Silex).
@@ -46,9 +52,11 @@ La liste longue de l'EFF (anglaise) est publiée sous licence CC BY 3.0 US
 `NOTICE`). Une liste française de 7 776 mots, sans homophones ni mots
 blessants, sous licence permissive, n'a pas été trouvée.
 
-**Recommandation** : embarquer la liste de l'EFF à O.2 si sa licence est
-confirmée ; construire une liste française à partir d'un lexique libre (à
-choisir) au jalon O.3, revue à la main.
+**Tranchée en partie le 2026-12-11** : aucune liste dont la licence n'est pas
+confirmée n'est embarquée. Le générateur de phrases prend la liste **en
+paramètre** ; O.2 livre le générateur de mots de passe et l'interface de
+liste. **Reste ouvert** : quelle liste anglaise et quelle liste française,
+licence vérifiée.
 
 ## Q4 — TOTP dans le même coffre que le mot de passe ?
 
@@ -103,6 +111,15 @@ une copie de clé subsiste, effacer explicitement une zone de pile après
 chaque dérivation sensible (technique connue, sans `unsafe` : écrire un
 tableau local puis l'effacer) et signaler le défaut en amont.
 
+**Mesuré à O.1 (0.1.1)** : un test hors Miri relit 64 Kio de pile morte
+après une dérivation. Crate `hkdf` nue : **cinq** copies de la clé dérivée.
+`hkdf_sha512` d'Obsidienne, qui appelle `scrub_stack` (16 Kio de pile
+réécrits, sans `unsafe`) après chaque dérivation, chaque Argon2id et chaque
+AEAD : **aucune**. Reste hors de portée : les registres, et une copie que
+déplacerait le compilateur au-delà de 16 Kio de profondeur (non observée).
+Le défaut amont reste ouvert (KDFs#215) ; le témoin du test signalera sa
+correction. **Fermée** pour O.1.
+
 ## Q10 — Un coffre par utilisateur, ou plusieurs ?
 
 **Recommandation** : un coffre par défaut ; plusieurs coffres seulement si Q4
@@ -113,7 +130,12 @@ le demande (O.3).
 La clé de récupération des comptes ([CPT] §12) rouvre UMK, donc VSK, mais pas
 la phrase renforcée : le coffre renforcé est alors **perdu**.
 
-**Recommandation** : l'assumer et le dire à l'activation ; proposer une
+**Tranchée le 2026-12-11 : oui**, clé de récupération **facultative**,
+prévue dans le format v1 (format §5.1.1 : emplacement d'enveloppe
+supplémentaire, nul = pas de récupération). Coût : une surface de plus à
+tester (récupération refusée sans la clé ; clé jamais dérivable de la phrase).
+
+Recommandation d'origine : l'assumer et le dire à l'activation ; proposer une
 **clé de récupération du coffre** (24 groupes de 4 caractères en base 32 de
 Crockford, comme les comptes) qui ouvre une seconde enveloppe de VK. C'est
 un champ de plus dans `head` : si la décision tombe après O.1, qui fige la
@@ -135,8 +157,9 @@ D3 veut un secret lisible une fois. Si Basalte ne sait pas révoquer une
 capacité `Memory` après une lecture, `vaultd` réécrit la zone à zéro au bout
 de 5 s — l'application a pu la lire plusieurs fois entre-temps.
 
-**Recommandation** : vérifier avec Basalte avant O.4 (X14) ; la remise
-« une fois » est alors une remise « une fois par geste ».
+**Tranchée le 2026-12-11** : inscrite comme exigence envers Basalte (X14) ;
+O.1 et O.2 sont conçus sans en dépendre (le moteur rend un `SecretBundle` à
+son appelant ; la `Memory` scellée est l'affaire de `vaultd`, O.4).
 
 ## Q14 — Engager la clé par une empreinte, ou par un AEAD qui engage ?
 
