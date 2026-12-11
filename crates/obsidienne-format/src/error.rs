@@ -88,7 +88,7 @@ impl From<CryptoError> for FormatError {
     fn from(e: CryptoError) -> Self {
         match e {
             CryptoError::Authentication => Self::Authentication,
-            CryptoError::KdfParams => Self::KdfParams,
+            CryptoError::KdfParams | CryptoError::KdfPolicy => Self::KdfParams,
             other => Self::Crypto(other),
         }
     }

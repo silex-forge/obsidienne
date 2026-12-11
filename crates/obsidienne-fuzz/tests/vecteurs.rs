@@ -13,8 +13,9 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+use obsidienne_format::keys;
 use obsidienne_fuzz::fixtures;
-use onyx_crypto::{Domain, KdfParams, argon, hkdf_sha512};
+use onyx_crypto::{Domain, KdfParams, Key32, argon, hkdf_sha512};
 
 fn folder() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/vecteurs")
@@ -42,18 +43,60 @@ fn hex(s: &str) -> Vec<u8> {
         .collect()
 }
 
+/// Morceaux séparés par des virgules, « - » pour aucun.
+fn parts(s: &str) -> Vec<Vec<u8>> {
+    if s == "-" {
+        Vec::new()
+    } else {
+        s.split(',').map(hex).collect()
+    }
+}
+
+fn key(bytes: &[u8]) -> Key32 {
+    Key32::from_bytes(bytes.try_into().unwrap())
+}
+
+/// Chaque dérivation de la hiérarchie, par l'encadrement d'Onyx
+/// (`hkdf_sha512`) puis par la fonction d'Obsidienne qui la porte.
 #[test]
 fn hkdf_comme_openssl() {
     let cases = blocks("hkdf.txt");
     assert_eq!(cases.len(), 8);
     for b in cases {
-        // Le domaine d'Onyx est l'`info` entière du vecteur.
-        let info: &'static [u8] = Vec::leak(hex(&b["info"]));
-        let okm =
-            hkdf_sha512(&Domain::new(info), &hex(&b["sel"]), &[&hex(&b["ikm"])], &[]).unwrap();
+        let salt = if b["sel"] == "-" {
+            Vec::new()
+        } else {
+            hex(&b["sel"])
+        };
+        let ikm = parts(&b["ikm"]);
+        let ikm_refs: Vec<&[u8]> = ikm.iter().map(Vec::as_slice).collect();
+        let context = parts(&b["contexte"]);
+        let context_refs: Vec<&[u8]> = context.iter().map(Vec::as_slice).collect();
+        let label: &'static [u8] = Vec::leak(hex(&b["domaine"]));
+        let expected = hex(&b["okm"]);
+        let okm = hkdf_sha512(
+            &Domain::try_new(label).unwrap(),
+            &salt,
+            &ikm_refs,
+            &context_refs,
+        )
+        .unwrap();
+        assert_eq!(okm.expose().as_slice(), expected.as_slice(), "{}", b["nom"]);
+        let uuid: Option<[u8; 16]> = salt.clone().try_into().ok();
+        let ours = match (b["nom"].as_str(), uuid) {
+            ("vwk ordinaire", Some(u)) => keys::vwk(&key(&ikm[0]), &u, 0, None),
+            ("vwk renforce", Some(u)) => keys::vwk(&key(&ikm[0]), &u, 1, Some(&key(&ikm[1]))),
+            ("vwk recuperation", Some(u)) => keys::vwk(&key(&ikm[0]), &u, 3, Some(&key(&ikm[1]))),
+            ("rwk", Some(u)) => keys::rwk(&key(&ikm[0]), &u, &key(&ikm[1])),
+            ("k_cat", Some(u)) => keys::derive(&key(&ikm[0]), &u).map(|k| k.catalogue),
+            ("k_wrap", Some(u)) => keys::derive(&key(&ikm[0]), &u).map(|k| k.wrap),
+            ("k_exp", Some(u)) => keys::export_key(&key(&ikm[0]), &u),
+            ("sel vide", None) => continue,
+            (other, _) => panic!("cas inconnu : {other}"),
+        };
         assert_eq!(
-            okm.expose().as_slice(),
-            hex(&b["okm"]).as_slice(),
+            ours.unwrap().expose().as_slice(),
+            expected.as_slice(),
             "{}",
             b["nom"]
         );

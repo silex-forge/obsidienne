@@ -9,8 +9,10 @@ L'obsidienne est un verre volcanique noir et opaque, au tranchant le plus
 fin : on y voit son reflet, jamais à travers. Une application qui s'adresse au
 coffre voit sa demande aboutir ; elle ne voit jamais le coffre.
 
-**État : 0.2.1 — jalon O.1 clos, sur l'hôte ; la cryptographie vient
-d'Onyx.** Ce dépôt contient la conception (modèle de menace, architecture,
+**État : 0.2.2 — jalon O.1 clos, sur l'hôte ; la cryptographie vient
+d'Onyx 0.7.1, corrigé après sa relecture adverse, dont Obsidienne ne
+compile que les familles qu'elle emploie ; dérivations encadrées, donc
+coffres de test réengendrés.** Ce dépôt contient la conception (modèle de menace, architecture,
 cryptographie), la spécification du format du coffre, les questions ouvertes,
 le plan des jalons, et le premier code : `obsidienne-format` (le format v1 :
 hiérarchie de clés, en-tête, clé de récupération facultative, catalogue,
@@ -20,7 +22,8 @@ cryptographique commune de Silex, écrite ici pour le coffre puis extraite
 dans son propre dépôt avec son historique : primitives épinglées derrière une
 interface sûre (nonce à usage unique par construction, séparation de domaine
 obligatoire, clés qui s'effacent), prise à une révision git exacte, écrite
-dans [`onyx.rev`](onyx.rev) et recoupée par `./check.sh`. Six heures de
+dans [`onyx.rev`](onyx.rev) et recoupée par `./check.sh`, avec ses seules
+fonctionnalités `password`, `kdf`, `aead`, `random` et `hash`. Six heures de
 fuzzing (plus de sept milliards de cas) sans un défaut, aucun mutant
 survivant hors deux équivalents, Miri vert. Rien ne s'installe encore sur
 Silex : le moteur du coffre est le jalon O.2.
@@ -140,7 +143,7 @@ Découpage et règles communes : [docs/plans/00-decoupage-et-regles.md](docs/pla
 ## Vérifier
 
 ```sh
-./check.sh            # tout : documents, révision d'Onyx, fmt, clippy, tests, doc, no_std, aucun C, fuzzing court, Miri
+./check.sh            # tout : documents, révision et fonctionnalités d'Onyx, fmt, clippy, tests, doc, no_std, aucun C, essai de la porte, fuzzing court, Miri
 ./check.sh --no-miri  # sans Miri, pour itérer vite
 ```
 
@@ -152,10 +155,15 @@ Onyx à une révision exacte.
 ### Mettre à jour la révision d'Onyx
 
 1. Écrire le SHA complet du commit d'Onyx voulu dans `onyx.rev`, et le même
-   dans la ligne `onyx-crypto` de `Cargo.toml` (`rev = "…"`).
+   dans la ligne `onyx-crypto` de `Cargo.toml` (`rev = "…"`, suivi de
+   `default-features = false, features = [...]`).
 2. `cargo update -p onyx-crypto`, pour que `Cargo.lock` le suive.
 3. `./check.sh` : l'étape « révision d'Onyx » refuse tout désaccord entre
    les trois ; les vecteurs et les coffres de test doivent passer inchangés.
+   Si Onyx change ses octets (comme en 0.4.0), réengendrer `coffres.txt`
+   (`cargo run -p obsidienne-fuzz --bin obsidienne-vecteurs`) puis
+   `hkdf.txt` et `coffres-lus.txt` par le lecteur indépendant, hors du
+   dépôt, et le dire dans le journal des versions.
 4. Nouvelle entrée du CHANGELOG qui dit pourquoi.
 
 ## Licence

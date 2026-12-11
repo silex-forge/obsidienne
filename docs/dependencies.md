@@ -16,7 +16,14 @@ d'audit de chaque primitive est détaillé dans
 
 | Crate | Version | Rôle |
 |---|---|---|
-| `onyx-crypto` | 0.1.0, révision de `onyx.rev` | enveloppes sûres des primitives ci-dessous |
+| `onyx-crypto` | 0.7.1, révision de `onyx.rev` | enveloppes sûres des primitives ci-dessous |
+
+Onyx (depuis 0.3.0) n'a aucune fonctionnalité par défaut. Obsidienne n'active que
+les familles qu'elle emploie : `password` (Argon2id), `kdf` (HKDF-SHA-512),
+`aead` (XChaCha20-Poly1305), `random` (source d'aléa) et `hash` (SHA-256 et
+comparaison à temps constant, pour l'anti-retour et les empreintes des
+entrées). Les signatures Ed25519 (`sign`) ne sont pas compilées. `check.sh`
+vérifie que l'ensemble activé dans l'arbre est exactement celui-ci.
 
 ## Primitives (directes d'Onyx)
 
@@ -50,7 +57,9 @@ plante (SIGILL dans LLVM) en compilant le moteur AVX2 de `poly1305` ;
 `chacha20` (`--cfg poly1305_backend="soft"`, `--cfg chacha20_backend="soft"`).
 L'hôte garde les moteurs SIMD, choisis à l'exécution. Cargo ne transmet pas
 ces options d'un dépôt à l'autre : Obsidienne les pose elle-même, et Onyx
-refuse de se construire sur cette cible sans elles (garde d'Onyx 0.1.0). La
+refuse de se construire sur cette cible sans elles (garde d'Onyx, qui depuis
+0.3.0 n'exige que les options des familles activées : Obsidienne, sans
+`sign`, n'a pas à poser celle de `curve25519-dalek`). La
 cible de Silex aura le même besoin tant que le défaut existe.
 
 ## Règles

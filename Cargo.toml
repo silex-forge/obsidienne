@@ -11,7 +11,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.2.1"
+version = "0.2.2"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 rust-version = "1.96"
@@ -21,7 +21,7 @@ publish = false
 # cette ligne et avec Cargo.lock). Changer de révision : voir le README
 # (« Mettre à jour la révision d'Onyx »).
 [workspace.dependencies]
-onyx-crypto = { git = "https://github.com/silex-forge/onyx", rev = "fe6d7abcabede04fbab117c0871641c6f4beefc3" }
+onyx-crypto = { git = "https://github.com/silex-forge/onyx", rev = "075d531ec9c89fef9cd81acf5b7a4c7a78b1e070", default-features = false, features = ["aead", "hash", "kdf", "password", "random"] }
 # Mêmes versions qu'Onyx : `zeroize` pour les textes du format ; `hkdf` et
 # `sha2` pour la mesure d'effacement du banc (crate nue comparée à Onyx).
 hkdf = { version = "=0.13.0", default-features = false }

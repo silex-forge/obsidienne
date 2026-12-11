@@ -3,6 +3,58 @@
 Chaque version a son entrée, la plus récente en tête. Format :
 `## X.Y.Z — AAAA-MM-JJ · « titre »`.
 
+## 0.2.2 — 2026-12-11 · « Le cadre »
+
+Obsidienne passe à Onyx 0.7.1, corrigé de sa relecture adverse
+(`onyx-review-1`). **Les octets du format changent** : toute clé dérivée
+change, les coffres de test sont réengendrés ; aucun coffre réel n'existait.
+Le numéro du format reste v1, jamais publié avec un vrai coffre.
+
+- Onyx pris à la révision `075d531ec9c89fef9cd81acf5b7a4c7a78b1e070`
+  (`onyx.rev`), **sans fonctionnalité par défaut** : seules `aead`, `hash`,
+  `kdf`, `password` et `random` sont compilées (`hash` pour SHA-256 et la
+  comparaison à temps constant de l'anti-retour et des empreintes) ; les
+  signatures Ed25519 ne le sont pas. Une étape de `check.sh` vérifie que
+  l'ensemble activé dans l'arbre est exactement celui-là.
+- **Dérivations encadrées** (Onyx 0.4.0, conception d'Onyx N8) : chaque
+  morceau d'IKM et de contexte, et l'étiquette du domaine, est précédé de sa
+  longueur ; le format (§3) l'écrit sous la notation `HKDF_O`, et VWK, RWK,
+  K_cat, K_wrap et K_exp y sont réécrites. `coffres.txt` réengendré par
+  `obsidienne-vecteurs` ; `hkdf.txt` et `coffres-lus.txt` réengendrés hors
+  du dépôt par le lecteur indépendant (OpenSSL, l'encadrement écrit en
+  Python d'après la conception d'Onyx), qui rouvre les trois coffres :
+  toutes les valeurs concordent. Le test des vecteurs HKDF passe par
+  `hkdf_sha512` **et** par chaque fonction de `keys`.
+- **Politique d'Argon2id** (format §2.3, `limits::KDF_POLICY`, Onyx
+  `KdfPolicy::DEFAULT`) : au plus 256 Mio, quatre passes et quatre voies,
+  en lecture (refus avant tout calcul : un en-tête hostile ne coûte plus
+  1 Gio et 64 passes) comme en écriture (la création refuse ce que la
+  lecture refuserait). Le réglage par défaut, 256 Mio, t = 3, p = 4, y tient.
+  Test `kdf_policy_bounds_reading_and_creation` ; la cible de fuzzing
+  `head_header` vérifie la politique dans son prédicat.
+- `vault_uuid` et sel d'Argon2id tirés par `rng::fill_checked` d'Onyx
+  (tests de santé de l'aléa) au lieu d'un tirage nu et d'un seul refus du
+  tout nul.
+- `check.sh` : contrôle « aucun C » positif, comme chez Onyx : aucune crate
+  qui déclare `links`, scripts de construction en liste blanche
+  (`cpufeatures` seul).
+- Clés d'Onyx sur le tas, mémoire d'Argon2id effacée, pile morte mesurée
+  vide dans les deux profils : rien à changer ici, Obsidienne en hérite.
+- **Porte de qualité qui compte ses résultats** (défaut trouvé chez Géode :
+  disque plein, porte « verte » avec une partie des tests Miri) : Miri,
+  fuzzing et lecture des fichiers de travail passent dans `scripts/porte.sh`,
+  le même que chez Onyx. Miri échoue si le nombre de tests verts n'est pas
+  celui des tests listés, ou si la liste ne se lit pas ou est vide ; le
+  fuzzing échoue si `--list` échoue ou ne donne rien, et attend chaque cible
+  par son PID ; aucun fichier de travail n'est relu s'il n'est pas un
+  fichier ordinaire d'au plus 1 Mio. Nouvelle étape `scripts/essai-porte.sh`
+  (faux `cargo`, faux banc, écriture refusée par `chmod a-w`) : la porte
+  d'avant laissait passer pour verts le disque plein, un résultat perdu, une
+  liste vide ou illisible ; la nouvelle les refuse tous.
+- Les nombres de vecteurs lus restent vérifiés par les tests eux-mêmes
+  (huit cas HKDF, quatre Argon2id, trois coffres).
+- README, format (§2.3, §3, §8), dépendances à jour.
+
 ## 0.2.1 — 2026-12-11 · « Le sceau d'Onyx »
 
 La cryptographie du coffre vient désormais d'Onyx, son propre dépôt.

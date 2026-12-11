@@ -5,6 +5,7 @@
 //! - les prédicats de texte et de lien égalent leur référence ;
 //! - aucun cas ne panique, aucun Argon2id ne tourne sur des paramètres lus.
 
+use obsidienne_format::limits::KDF_POLICY;
 use obsidienne_format::{Budget, FormatError, catalogue, check_rollback, entry, head, pad, text};
 use onyx_crypto::KdfParams;
 
@@ -113,7 +114,10 @@ fn head_header(rng: &mut Rng) -> Result<Verdict, String> {
             return Err("génération lue différente des octets".into());
         }
         if let Some(r) = &h.reinforced
-            && (KdfParams::new(r.params.m_kib(), r.params.t(), r.params.p()).is_err()
+            && (r.params.m_kib() > KDF_POLICY.max_m_kib()
+                || r.params.t() > KDF_POLICY.max_t()
+                || r.params.p() > KDF_POLICY.max_p()
+                || KdfParams::new(r.params.m_kib(), r.params.t(), r.params.p()).is_err()
                 || r.salt == [0; 16])
         {
             return Err("paramètres hors bornes acceptés".into());

@@ -1,5 +1,6 @@
 //! Hiérarchie de clés du coffre (conception D9, format §3), sur les
-//! dérivations à domaine séparé d'Onyx.
+//! dérivations à domaine séparé d'Onyx, chaque morceau d'IKM et de contexte
+//! encadré par sa longueur (`HKDF_O` du format, §3).
 
 use onyx_crypto::{CryptoError, Domain, Key32, hkdf_sha512};
 
@@ -14,8 +15,8 @@ pub const ENTRY_KEY: Domain = Domain::new(b"obsidienne.entry-key.v1");
 /// Domaine de la clé d'export.
 pub const EXPORT: Domain = Domain::new(b"obsidienne.export.v1");
 
-/// VWK = HKDF-SHA-512(sel = `vault_uuid`, VSK ‖ R, `VWK` ‖ LE16(drapeaux)),
-/// R étant la sortie d'Argon2id de la phrase (coffre renforcé) ou rien.
+/// `VWK = HKDF_O(vault_uuid, [VSK, R], VWK, [LE16(drapeaux)])`, R étant la
+/// sortie d'Argon2id de la phrase (coffre renforcé) ; sans R, IKM = `[VSK]`.
 ///
 /// # Errors
 /// Celles de [`hkdf_sha512`].
@@ -32,7 +33,7 @@ pub fn vwk(
     }
 }
 
-/// RWK = HKDF-SHA-512(sel = `vault_uuid`, VSK ‖ RK, `RECOVERY`).
+/// `RWK = HKDF_O(vault_uuid, [VSK, RK], RECOVERY, [])`.
 ///
 /// # Errors
 /// Celles de [`hkdf_sha512`].
@@ -40,8 +41,7 @@ pub fn rwk(vsk: &Key32, vault_uuid: &[u8; 16], rk: &Key32) -> Result<Key32, Cryp
     hkdf_sha512(&RECOVERY, vault_uuid, &[vsk.expose(), rk.expose()], &[])
 }
 
-/// Clé d'export : HKDF-SHA-512(sel = `export_uuid`, sortie d'Argon2id,
-/// `EXPORT`).
+/// Clé d'export : `HKDF_O(export_uuid, [sortie d'Argon2id], EXPORT, [])`.
 ///
 /// # Errors
 /// Celles de [`hkdf_sha512`].
@@ -58,8 +58,8 @@ pub struct VaultKeys {
     pub wrap: Key32,
 }
 
-/// K_cat et K_wrap (format §3.3). Deux extractions identiques valent une
-/// extraction suivie de deux expansions : HKDF-Expand ne dépend que de PRK.
+/// K_cat et K_wrap (format §3.3) : deux dérivations de VK sous deux
+/// domaines.
 ///
 /// # Errors
 /// Celles de [`hkdf_sha512`].

@@ -179,7 +179,7 @@ checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
 
 [[package]]
 name = "obsidienne-format"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "onyx-crypto",
  "zeroize",
@@ -187,7 +187,7 @@ dependencies = [
 
 [[package]]
 name = "obsidienne-fuzz"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "hkdf",
  "obsidienne-format",
@@ -197,8 +197,8 @@ dependencies = [
 
 [[package]]
 name = "onyx-crypto"
-version = "0.1.0"
-source = "git+https://github.com/silex-forge/onyx?rev=fe6d7abcabede04fbab117c0871641c6f4beefc3#fe6d7abcabede04fbab117c0871641c6f4beefc3"
+version = "0.7.1"
+source = "git+https://github.com/silex-forge/onyx?rev=075d531ec9c89fef9cd81acf5b7a4c7a78b1e070#075d531ec9c89fef9cd81acf5b7a4c7a78b1e070"
 dependencies = [
  "argon2",
  "chacha20poly1305",

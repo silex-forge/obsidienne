@@ -74,13 +74,36 @@ borne + 1.
 | `MAX_NOTES` | 32 Kio | notes |
 | `MAX_FIELDS` / `MAX_FIELD_NAME` / `MAX_FIELD_VALUE` | 32 / 64 o / 1 024 o | champs personnels |
 | `MAX_TOTP_SECRET` | 64 o | graine TOTP |
-| `ARGON2_M_KIB` | 65 536 à 1 048 576 (64 Mio à 1 Gio) | mémoire d'Argon2id |
-| `ARGON2_T` | 3 à 64 | passes |
-| `ARGON2_P` | 1 à 16 | voies |
+| `ARGON2_M_KIB` | 65 536 à 262 144 (64 à 256 Mio) | mémoire d'Argon2id |
+| `ARGON2_T` | 3 à 4 | passes |
+| `ARGON2_P` | 1 à 4 | voies |
 | `PAD` | 256 o | granule du remplissage |
 | `DECODE_BUDGET` | 2²⁰ unités | compteur de travail d'un décodage (une unité par section, enregistrement, lien, étiquette ou champ visité) |
 
+Les trois plafonds d'Argon2id sont la politique `KDF_POLICY` du code
+(`onyx_crypto::KdfPolicy::DEFAULT`, Onyx 0.5.0), appliquée **en lecture**
+(`KdfParams::from_untrusted`, avant tout calcul : un en-tête hostile coûte
+au plus un essai à 256 Mio et quatre passes, et non plus 1 Gio et 64
+passes, relecture d'Onyx I-5) **et en écriture** (la création refuse des
+paramètres que la lecture refuserait). Le réglage par défaut, 256 Mio,
+t = 3, p = 4, y tient. Les planchers sont ceux d'Onyx.
+
 ## 3. Clés
+
+**Notation.** Toute dérivation d'Obsidienne passe par `hkdf_sha512`
+d'Onyx (conception d'Onyx, N8), qui encadre chaque morceau par sa longueur
+sur 8 octets petit-boutistes :
+
+```
+HKDF_O(sel, [m₁, …, mₖ], domaine, [c₁, …, cⱼ])
+    = HKDF-SHA-512(sel, IKM  = LE64(|m₁|) ‖ m₁ ‖ … ‖ LE64(|mₖ|) ‖ mₖ,
+                        info = LE64(|domaine|) ‖ domaine ‖ LE64(|c₁|) ‖ c₁ ‖ … ‖ LE64(|cⱼ|) ‖ cⱼ,
+                        L = 32)
+```
+
+Depuis 0.2.2 (Onyx 0.7.1) : jusque-là, IKM et `info` étaient de simples
+concaténations, ambiguës ; **toutes les clés dérivées ont changé**, et les
+coffres de test avec elles (aucun coffre réel n'existait).
 
 ### 3.1 VSK, remise par `accountd` (exigence X1)
 
@@ -91,17 +114,18 @@ VSK = HKDF-SHA-512(sel = "" , IKM = UMK,
 ```
 
 Calculée par `accountd` (Silex), jamais par Obsidienne ; écrite ici pour que
-les deux côtés s'accordent. Obsidienne ne connaît qu'un `[32]` opaque.
+les deux côtés s'accordent (concaténation simple : c'est la forme
+d'`accountd`, à reformuler par lui s'il dérive par Onyx). Obsidienne ne connaît qu'un `[32]` opaque.
 
 ### 3.2 VWK, clé d'enveloppe du coffre
 
 ```
 R   = Argon2id v0x13(mot de passe = phrase, sel = kdf_salt, m = kdf_m_kib, t = kdf_t, p = kdf_p, L = 32)   si REINFORCED
-R   = chaîne vide                                                                                          sinon
-VWK = HKDF-SHA-512(sel = vault_uuid, IKM = VSK ‖ R, info = "obsidienne.vwk.v1" ‖ LE16(flags), L = 32)
+VWK = HKDF_O(vault_uuid, [VSK, R], "obsidienne.vwk.v1", [LE16(flags)])   si REINFORCED
+VWK = HKDF_O(vault_uuid, [VSK],    "obsidienne.vwk.v1", [LE16(flags)])   sinon
 ```
 
-Les drapeaux sont dans `info` : un en-tête dont on aurait effacé
+Les drapeaux sont dans le contexte : un en-tête dont on aurait effacé
 `REINFORCED` donne une autre VWK, et VK ne s'ouvre pas.
 
 ### 3.3 VK et clés dérivées
@@ -111,9 +135,8 @@ seulement par une rotation explicite (qui réenveloppe toutes les EK, §4.2
 de la conception, O.2).
 
 ```
-PRK    = HKDF-Extract-SHA-512(sel = vault_uuid, IKM = VK)
-K_cat  = HKDF-Expand-SHA-512(PRK, info = "obsidienne.catalogue.v1", L = 32)
-K_wrap = HKDF-Expand-SHA-512(PRK, info = "obsidienne.entry-key.v1", L = 32)
+K_cat  = HKDF_O(vault_uuid, [VK], "obsidienne.catalogue.v1", [])
+K_wrap = HKDF_O(vault_uuid, [VK], "obsidienne.entry-key.v1", [])
 ```
 
 ### 3.4 EK, clé d'entrée
@@ -166,8 +189,10 @@ Détail :
   d'option `zeroize` (0.12.4 et 0.13.0). Obsidienne n'appelle que `expand`
   sur des sorties de 32 octets. **Mesuré à O.1 (Q9)** : après une
   dérivation par la crate nue, cinq copies de la clé dérivée restent dans la
-  pile morte ; après `hkdf_sha512` d'Obsidienne, qui balaie 16 Kio de pile
-  après chaque dérivation, aucune (test `effacement::pile_morte_apres_hkdf`).
+  pile morte ; après `hkdf_sha512` d'Onyx, aucune
+  (`effacement::pile_morte_apres_hkdf` ici ; Onyx 0.7.0 mesure en outre
+  l'IKM et le PRK, et toutes ses opérations, en profil de test comme
+  optimisé).
 - **`zeroize`** — aucun audit trouvé (recherche « audit » dans les tickets de
   `RustCrypto/utils` : aucun résultat) ; écritures volatiles et barrières
   d'optimisation en assembleur en ligne, selon sa documentation.
@@ -250,7 +275,7 @@ aléatoires tirés par `vaultd` à l'activation, montrés une fois (base 32 de
 Crockford, 13 groupes de 4 caractères), jamais rangés.
 
 ```
-RWK = HKDF-SHA-512(sel = vault_uuid, IKM = VSK ‖ RK, info = "obsidienne.recovery.v1", L = 32)
+RWK = HKDF_O(vault_uuid, [VSK, RK], "obsidienne.recovery.v1", [])
 ```
 
 `RK` n'est **jamais dérivable** de la phrase ni de VSK (tirée au hasard) ; la
@@ -359,7 +384,7 @@ Un export est **un** fichier, indépendant de la session :
 | 92 | `sealed_len` | `seal(K_exp, nonce, fichier[0..92], clair remplissé)` |
 
 ```
-K_exp = HKDF-SHA-512(sel = export_uuid, IKM = Argon2id(phrase, kdf_salt, m, t, p, 32), info = "obsidienne.export.v1", L = 32)
+K_exp = HKDF_O(export_uuid, [Argon2id(phrase, kdf_salt, m, t, p, 32)], "obsidienne.export.v1", [])
 ```
 
 Corps : réglages, `LE32(count)`, puis pour chaque entrée, dans l'ordre des
@@ -407,12 +432,12 @@ passe réel, des valeurs de démonstration tirées d'un générateur à graine f
 Les vecteurs officiels des primitives (RFC 8439, RFC 5869 A.1 à A.3,
 RFC 9106 §5.3, brouillon XChaCha A.3.1) sont dans les tests de
 `onyx-crypto`, dans le dépôt d'Onyx, qui garde aussi sa copie de
-`argon2id.txt` et de `hkdf.txt` : les deux dépôts recoupent les mêmes
-valeurs.
+`argon2id.txt` (les deux dépôts recoupent les mêmes valeurs) et ses propres
+cas de HKDF encadrée.
 
 | Fichier | Contenu | Produit par | Relu par |
 |---|---|---|---|
 | `argon2id.txt` | quatre cas aux paramètres d'Obsidienne (64 Mio, t = 3, p = 1 et 4 ; 64 Mio, t = 4, p = 2, phrase accentuée ; 256 Mio, t = 3, p = 4, le défaut) | référence C `argon2` 20190702, recoupée par OpenSSL 4.1.0, hors du dépôt | Obsidienne (`vecteurs::argon2id_comme_la_reference_c`) |
-| `hkdf.txt` | huit dérivations de la hiérarchie (VWK ordinaire, renforcée, avec récupération ; RWK ; K_cat ; K_wrap ; K_exp ; sel vide) | OpenSSL 4.1.0 (`cryptography` 50.0.2), hors du dépôt | Obsidienne (`vecteurs::hkdf_comme_openssl`) |
+| `hkdf.txt` | huit dérivations de la hiérarchie (VWK ordinaire, renforcée, avec récupération ; RWK ; K_cat ; K_wrap ; K_exp ; sel vide), par morceaux d'IKM et de contexte | OpenSSL 4.1.0 (`cryptography` 50.0.2), l'encadrement d'Onyx écrit en Python d'après sa conception, hors du dépôt ; réengendré en 0.2.2 | Obsidienne, par `hkdf_sha512` puis par chaque fonction de `keys` (`vecteurs::hkdf_comme_openssl`) |
 | `coffres.txt` | les trois coffres de test (ordinaire, renforcé, renforcé avec récupération), `head` et entrées octet par octet, avec VSK, phrase, RK et VK attendue | `obsidienne-vecteurs` | Obsidienne les réécrit à l'identique (format figé, `vecteurs::coffres_de_test_figes`) |
 | `coffres-lus.txt` | ce qu'un lecteur écrit d'après cette spécification seule a dérivé de `coffres.txt` : VWK, VK, K_cat, K_wrap, chaque EK, chaque clair | lecteur indépendant en Python (HChaCha20 recalculé, OpenSSL pour le reste), hors du dépôt | Obsidienne retrouve chaque valeur dans le même ordre (`vecteurs::coffres_lus_par_un_lecteur_independant`) |

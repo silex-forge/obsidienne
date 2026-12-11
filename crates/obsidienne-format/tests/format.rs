@@ -673,6 +673,56 @@ fn reinforced_params_out_of_bounds_never_run_argon2() {
     assert!(start.elapsed().as_millis() < 500);
 }
 
+/// Politique d'Argon2id d'Obsidienne (format §2.3, Onyx `KdfPolicy`) :
+/// au-delà de 256 Mio, de quatre passes ou de quatre voies, un en-tête est
+/// refusé en le lisant, avant tout calcul (relecture d'Onyx I-5 : 1 Gio et
+/// 64 passes passaient) ; la création refuse de même, pour que tout coffre
+/// écrit soit lisible.
+#[test]
+fn kdf_policy_bounds_reading_and_creation() {
+    let mut rng = TestRng(15);
+    let (_, good, _) = ordinary(&mut rng);
+    let header = |m: u32, t: u32, p: u32| {
+        let mut bad = good.clone();
+        bad[10] = 1;
+        bad[40..44].copy_from_slice(&m.to_le_bytes());
+        bad[44..48].copy_from_slice(&t.to_le_bytes());
+        bad[48..52].copy_from_slice(&p.to_le_bytes());
+        bad[64] = 1;
+        head::read_header(&bad).err()
+    };
+    for (m, t, p) in [
+        (1_048_576, 64, 1),
+        (262_145, 3, 1),
+        (65_536, 5, 1),
+        (65_536, 3, 5),
+    ] {
+        assert_eq!(header(m, t, p), Some(FormatError::KdfParams), "{m} {t} {p}");
+    }
+    assert_eq!(header(262_144, 4, 4), None);
+    let start = std::time::Instant::now();
+    let mut hostile = good.clone();
+    hostile[10] = 1;
+    hostile[40..44].copy_from_slice(&1_048_576u32.to_le_bytes());
+    hostile[44..48].copy_from_slice(&64u32.to_le_bytes());
+    hostile[48..52].copy_from_slice(&1u32.to_le_bytes());
+    hostile[64] = 1;
+    assert_eq!(
+        head::open(&hostile, &vsk(), Some(PHRASE)).err(),
+        Some(FormatError::KdfParams)
+    );
+    assert!(start.elapsed().as_millis() < 500);
+    let too_strong = head::Reinforce {
+        params: KdfParams::new(524_288, 3, 1).unwrap(),
+        passphrase: PHRASE,
+        recovery: false,
+    };
+    assert_eq!(
+        head::create(&vsk(), Some(&too_strong), &mut rng).err(),
+        Some(FormatError::KdfParams)
+    );
+}
+
 // ---------------------------------------------------------------- entrées
 
 #[test]

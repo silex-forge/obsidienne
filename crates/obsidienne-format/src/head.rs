@@ -6,11 +6,11 @@
 use crate::keys::{self, VaultKeys};
 use alloc::vec::Vec;
 use onyx_crypto::aead::{self, NONCE_LEN};
-use onyx_crypto::{CryptoError, KdfParams, Key32, RandomSource, argon};
+use onyx_crypto::{KdfParams, Key32, RandomSource, argon, rng};
 
 use crate::catalogue::{self, Catalogue};
 use crate::entry::{check_sealed_len, nonce};
-use crate::limits::MAX_CATALOGUE_PLAIN;
+use crate::limits::{self, MAX_CATALOGUE_PLAIN};
 use crate::reader::Reader;
 use crate::writer::{put_u16, put_u32, put_u64, u32_len};
 use crate::{Budget, FormatError, pad};
@@ -164,12 +164,13 @@ pub fn create(
     reinforce: Option<&Reinforce<'_>>,
     rng: &mut dyn RandomSource,
 ) -> Result<Created, FormatError> {
-    let mut vault_uuid = [0u8; 16];
-    rng.fill(&mut vault_uuid)
-        .map_err(|_| FormatError::Crypto(CryptoError::Random))?;
-    if vault_uuid == [0; 16] {
-        return Err(FormatError::Crypto(CryptoError::Random));
+    if let Some(r) = reinforce {
+        // Tout coffre écrit doit pouvoir être relu (format §2.3).
+        let p = &r.params;
+        KdfParams::from_untrusted(p.m_kib(), p.t(), p.p(), &limits::KDF_POLICY)?;
     }
+    let mut vault_uuid = [0u8; 16];
+    rng::fill_checked(rng, &mut vault_uuid)?;
     let vk = Key32::random(rng)?;
     let Some(reinforce) = reinforce else {
         let header = HeadHeader {
@@ -192,11 +193,7 @@ pub fn create(
         });
     };
     let mut salt = [0u8; 16];
-    rng.fill(&mut salt)
-        .map_err(|_| FormatError::Crypto(CryptoError::Random))?;
-    if salt == [0; 16] {
-        return Err(FormatError::Crypto(CryptoError::Random));
-    }
+    rng::fill_checked(rng, &mut salt)?;
     let header = HeadHeader {
         vault_uuid,
         generation: 1,
@@ -273,7 +270,7 @@ fn parse(head: &[u8]) -> Result<Parsed<'_>, FormatError> {
         }
         None
     } else {
-        let params = KdfParams::new(m, t, p)?;
+        let params = KdfParams::from_untrusted(m, t, p, &limits::KDF_POLICY)?;
         if salt == [0; 16] {
             return Err(FormatError::KdfParams);
         }
