@@ -461,7 +461,11 @@ renommage refusée (`NotDurable` : le compteur n'est pas avancé et l'ancien
 fichier d'entrée n'est pas effacé, car une panne peut encore rendre le
 `head` qui le cite), ou compteur injoignable (`CounterBehind`). L'étape 5
 est faite au mieux : son échec n'est pas une erreur, l'ouverture suivante
-ramasse le reste. Modifier une entrée lui donne toujours une **nouvelle**
+ramasse le reste. L'ouverture, une fois le coffre authentifié, efface
+`head.new` et tout fichier d'entrée que le catalogue ne cite pas ; elle
+n'examine pas plus de 2 × `MAX_ENTRIES` + 2 noms (au-delà, le dossier est
+laissé tel quel et le coffre s'ouvre), et un effacement refusé ne le ferme
+pas. Modifier une entrée lui donne toujours une **nouvelle**
 clé d'entrée et la version suivante ; un fichier d'entrée n'est jamais
 réécrit.
 

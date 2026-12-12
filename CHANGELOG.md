@@ -3,6 +3,36 @@
 Chaque version a son entrée, la plus récente en tête. Format :
 `## X.Y.Z — AAAA-MM-JJ · « titre »`.
 
+## 0.2.8 — 2026-12-12 · « La coupure »
+
+Jalon O.2, tâche 4 : écriture atomique (attaque V19).
+
+- `coupure_a_chaque_ecriture` : pour une création, une modification et une
+  suppression d'entrée, le dossier est coupé après chacune des opérations
+  de l'écriture (5, 6 et 5 opérations), puis relu dans chaque état de panne
+  (tout gardé, perdu depuis la dernière synchronisation, contenus non
+  synchronisés tronqués). Le coffre rouvre toujours, sur l'état d'avant ou
+  sur l'état d'après, jamais un mélange : écriture réussie → après ; refus
+  du stockage → avant ; `Unsettled(NotDurable)` → après si le renommage a
+  survécu, avant sinon. Le compteur anti-retour n'est jamais en avance sur
+  le dossier, et il le rattrape à l'ouverture.
+- L'ouverture efface les restes : `head.new` et tout fichier d'entrée que le
+  catalogue ne cite pas (autre version d'une entrée citée, entrée inconnue).
+  Après chaque coupure, le dossier rouvert ne contient que `head` et les
+  fichiers cités (`attaque_v19_restes_effaces_a_l_ouverture` : un `head.new`
+  valide de génération supérieure, planté dans le dossier, n'est pas pris).
+- Le ramassage est fait au mieux : au-delà de `vault::MAX_NAMES` noms
+  (2 × 4 096 + 2), le dossier est laissé tel quel et le coffre s'ouvre
+  (`attaque_v19_dossier_inonde`) ; un effacement refusé ne ferme pas le
+  coffre.
+- Sous Miri, `coupure_a_chaque_ecriture` (une centaine d'ouvertures) et
+  `attaque_v19_dossier_inonde` (8 195 fichiers) dépassent le plafond de
+  durée : ils y sont ignorés, et la porte les compte à part ; le modèle n'y
+  rejoue qu'une suite. Le moteur n'a aucun `unsafe` : ces tests prouvent une
+  logique, que la machine réelle exécute en entier.
+- Mutations sur `vault` : 37 mutants, 20 tués, 17 non viables, aucun
+  survivant.
+
 ## 0.2.7 — 2026-12-12 · « Une seule porte vers Onyx »
 
 Onyx est en cours de correction après sa seconde relecture (sel de HKDF

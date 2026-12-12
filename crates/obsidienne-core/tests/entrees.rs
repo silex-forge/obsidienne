@@ -627,7 +627,7 @@ fn sequence(seed: u64) {
 
 #[test]
 fn engine_matches_a_model_over_ten_thousand_sequences() {
-    let sequences = if cfg!(miri) { 2 } else { 10_000 };
+    let sequences = if cfg!(miri) { 1 } else { 10_000 };
     for seed in 0..sequences {
         sequence(seed);
     }

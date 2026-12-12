@@ -5,7 +5,9 @@
 //! Ordre de l'ouverture : `head` lu sous sa borne, comparé à l'état
 //! anti-retour rangé (format §7), puis ouvert par la clé ; le compteur n'est
 //! avancé qu'**après** l'authentification, pour que celui qui écrit dans le
-//! dossier ne puisse pas le pousser avec un `head` forgé.
+//! dossier ne puisse pas le pousser avec un `head` forgé. Le coffre ouvert,
+//! les restes d'écritures coupées sont effacés, au mieux : un dossier trop
+//! peuplé ou un effacement refusé ne ferment pas le coffre.
 //!
 //! Ordre d'une écriture (format §8) : le nouveau fichier d'entrée et
 //! `head.new` écrits puis synchronisés, `head.new` renommé sur `head`, le
@@ -19,7 +21,7 @@ use core::fmt;
 use obsidienne_format::crypto::{CryptoError, Key32, RandomSource};
 use obsidienne_format::head::{self, OpenedHead};
 use obsidienne_format::{
-    Catalogue, FormatError, RollbackRecord, Settings, check_rollback, keys, limits,
+    Catalogue, FormatError, Record, RollbackRecord, Settings, check_rollback, keys, limits,
 };
 
 use crate::clock::Instant;
@@ -134,6 +136,11 @@ pub struct Open<S: Store, C: Counter, T: TicketVerifier> {
     anchor: RollbackRecord,
 }
 
+/// Noms que l'ouverture accepte d'examiner pour ramasser les restes : deux
+/// fois le plafond d'entrées, `head` et `head.new`. Au-delà, le dossier est
+/// laissé tel quel.
+pub const MAX_NAMES: usize = 2 * limits::MAX_ENTRIES + 2;
+
 /// Écrit un fichier neuf ; un fichier du même nom ne peut être que le reste
 /// d'une écriture coupée (personne ne le cite) : il est remplacé.
 fn write_over<S: Store>(store: &mut S, name: &FileName, bytes: &[u8]) -> Result<(), StoreError> {
@@ -152,6 +159,28 @@ fn stage_head<S: Store>(store: &mut S, bytes: &[u8]) -> Result<(), StoreError> {
     write_over(store, &FileName::HeadNew, bytes)?;
     store.sync()?;
     store.replace(&FileName::HeadNew, &FileName::Head)
+}
+
+/// Efface ce que le catalogue ne cite pas : `head.new` et les fichiers
+/// d'entrée orphelins, restes d'écritures coupées (format §8).
+fn sweep<S: Store>(store: &mut S, records: &[Record]) {
+    let mut names = Vec::new();
+    if store.list(&mut names, MAX_NAMES).is_err() {
+        return;
+    }
+    for name in names {
+        let cited = match name {
+            FileName::Head => true,
+            FileName::HeadNew => false,
+            FileName::Entry { id, version } => records
+                .binary_search_by(|r| r.id.cmp(&id))
+                .is_ok_and(|at| records.get(at).is_some_and(|r| r.version == version)),
+        };
+        if !cited {
+            // Au mieux : un reste qui résiste attendra l'ouverture suivante.
+            let _ = store.remove(&name);
+        }
+    }
 }
 
 impl<S: Store, C: Counter, T: TicketVerifier> Locked<S, C, T> {
@@ -271,6 +300,7 @@ impl<S: Store, C: Counter, T: TicketVerifier> Locked<S, C, T> {
         if stored.as_ref() != Some(&anchor) {
             self.counter.store(&anchor)?;
         }
+        sweep(&mut self.store, &head.catalogue.records);
         Ok((head, anchor))
     }
 }
