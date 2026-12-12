@@ -10,6 +10,7 @@
 
 extern crate alloc;
 
+pub mod binding;
 pub mod clock;
 pub mod counter;
 pub mod entries;

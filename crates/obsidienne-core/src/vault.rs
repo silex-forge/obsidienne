@@ -59,6 +59,9 @@ pub enum VaultError {
     /// L'action exige un ticket de réauthentification valide pour elle
     /// (jamais émis, déjà présenté, expiré ou émis pour une autre action).
     ReauthRequired,
+    /// Un lien vise une identité locale (`local.…`) : elle n'est signée par
+    /// personne, tout programme fabriqué sur la machine peut la porter.
+    LocalTarget,
     /// Le changement est en place, mais il lui manque une garantie.
     Unsettled(Unsettled),
     /// Le format a refusé : mauvaise clé (`Authentication`), retour arrière
@@ -101,6 +104,9 @@ impl fmt::Display for VaultError {
             Self::StaleCounter => f.write_str("le compteur garde la trace d'un autre coffre"),
             Self::NoEntry => f.write_str("entrée inconnue"),
             Self::ReauthRequired => f.write_str("réauthentification exigée"),
+            Self::LocalTarget => {
+                f.write_str("une identité locale ne peut pas être la cible d'un lien")
+            }
             Self::Unsettled(Unsettled::NotDurable) => {
                 f.write_str("changement en place, pas encore durable")
             }

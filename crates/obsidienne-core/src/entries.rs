@@ -15,6 +15,7 @@ use obsidienne_format::{
     Budget, EntryBody, EntryId, FormatError, Kind, Meta, Record, entry, limits,
 };
 
+use crate::binding;
 use crate::clock::Instant;
 use crate::counter::Counter;
 use crate::store::{FileName, Store};
@@ -65,6 +66,7 @@ impl<S: Store, C: Counter, T: TicketVerifier> Open<S, C, T> {
     ///
     /// # Errors
     /// [`VaultError::NoEntry`] si `id` n'existe pas ;
+    /// [`VaultError::LocalTarget`] si un lien vise une identité locale ;
     /// [`VaultError::ReauthRequired`] si le brouillon change les liens d'une
     /// entrée existante ; toute règle du format violée, avant toute
     /// écriture ; les refus de l'écriture (voir [`VaultError`]).
@@ -84,6 +86,9 @@ impl<S: Store, C: Counter, T: TicketVerifier> Open<S, C, T> {
         meta.links.dedup();
         meta.tags.sort();
         meta.tags.dedup();
+        if meta.links.iter().any(binding::is_local) {
+            return Err(VaultError::LocalTarget);
+        }
         entry::check_kind(kind, &body)?;
         // Place dans le catalogue : `Ok` pour une entrée à remplacer, `Err`
         // pour le point d'insertion d'une entrée neuve.

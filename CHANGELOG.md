@@ -3,6 +3,33 @@
 Chaque version a son entrée, la plus récente en tête. Format :
 `## X.Y.Z — AAAA-MM-JJ · « titre »`.
 
+## 0.2.9 — 2026-12-12 · « Le lien exact »
+
+Jalon O.2, tâche 5 : correspondance entre une entrée et un demandeur
+(décision D3, attaques V2 et V7).
+
+- Module `binding` : `AppId` (identifiant de Géode), `WebOrigin` (origine
+  exacte, format §2.2), `Requester` (une application, ou une page dans un
+  navigateur) et `matches(links, who)`. Une application ne correspond qu'à un
+  lien `App` de son identité exacte ; une page ne correspond qu'à un lien
+  `Web` de son origine exacte, octet pour octet. Une application et une page
+  ne se croisent jamais : l'identité du navigateur n'ouvre aucune entrée, et
+  une origine n'ouvre aucun lien d'application.
+- `attaque_v7_origine_voisine` : treize origines voisines refusées (suffixe
+  ajouté, autre schéma, autre port, sous-domaine, lettre en plus ou en moins,
+  forme punycode), et un lien sur le port par défaut ne vaut pas pour un
+  autre port. Une origine n'a qu'une écriture : majuscules, port par défaut
+  écrit, barre finale, chemin et identifiants sont refusés à la construction
+  par le format.
+- Une identité `local.…` (application installée hors dépôt, que rien
+  n'atteste) est refusée comme cible de lien : `upsert` rend
+  `VaultError::LocalTarget`, avant toute écriture.
+- Ce que le moteur ne vérifie pas, et qui revient au compositeur et à Géode :
+  qu'un demandeur qui annonce une origine est bien déclaré `browser` dans son
+  manifeste.
+- Mutations sur `binding` et `entries` : 23 mutants, 20 tués, 3 non
+  viables, aucun survivant.
+
 ## 0.2.8 — 2026-12-12 · « La coupure »
 
 Jalon O.2, tâche 4 : écriture atomique (attaque V19).

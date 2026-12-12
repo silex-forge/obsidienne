@@ -139,6 +139,7 @@ pub fn uniform_below(bound: u32, rng: &mut dyn RandomSource) -> Result<u32, GenE
 | 2. Créer et ouvrir | 0.2.4 | fait : `vault` (`Locked`, `Open`), création d'un coffre vide, verrouillage, réouverture ; mauvaise clé → `Format(Authentication)` et `Locked` rendu intact ; `Rollback`, `Forked`, `CounterMissing` à travers le moteur ; compteur avancé seulement après authentification ; création coupée à chaque opération : pas de coffre, ou le coffre entier |
 | 3. Entrées | 0.2.5 | fait : `entries` (`EntryDraft`, `upsert`, `delete`, `reveal`, `records`), `ticket` (`ReauthTicket`, `Action`, `TicketVerifier`, `MemTickets`), `clock` (`Instant`) ; version + 1 et nouvelle EK à chaque modification, ancien fichier effacé après la mise en place de `head` ; `delete` et `reveal` sur ticket ; modèle `BTreeMap` sur 10 000 suites à graine fixe |
 | 4. Écriture atomique | 0.2.8 | fait : `coupure_a_chaque_ecriture` (création, modification, suppression ; chaque opération ; trois états de panne) : avant ou après, jamais un mélange ; restes (`head.new`, fichiers non cités) effacés à l'ouverture, au mieux (`MAX_NAMES`) |
+| 5. Correspondance | 0.2.9 | fait : `binding::matches` (identité exacte, origine exacte), `attaque_v7_origine_voisine`, `local.…` refusée comme cible (`LocalTarget`) |
 
 Écarts, tâche 3 : le vérificateur de tickets est un troisième paramètre du
 coffre (`Locked<S, C, T>`) ; `upsert` prend l'heure UTC (dates de
