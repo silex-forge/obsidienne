@@ -3,6 +3,42 @@
 Chaque version a son entrée, la plus récente en tête. Format :
 `## X.Y.Z — AAAA-MM-JJ · « titre »`.
 
+## 0.2.6 — 2026-12-12 · « La porte, encore »
+
+Trois défauts de la porte de qualité, trouvés en la relisant, corrigés et
+éprouvés par `scripts/essai-porte.sh`.
+
+- **Miri** : un test marqué `ignore` (ou `cfg_attr(miri, ignore)`) était
+  compté comme vert, alors que Miri ne l'avait pas exécuté : quatre cas en
+  0.2.5, sur les 72 annoncés verts (`a_vault_holds_max_entries_and_no_more`
+  du moteur, et trois tests du format, à 4 096 entrées, à Argon2id et à
+  clairs de 4 Mio, ignorés sous Miri depuis O.1). Il est désormais compté
+  et nommé **à part** (« N tests verts et M ignorés (non exécutés) ») ; un
+  processus qui finit bien sans avoir ni exécuté ni ignoré son test est un
+  échec.
+- **Aucun C** : l'étape devient `no_c` (`scripts/porte.sh`) et
+  `scripts/aucun-c.py`. Elle échouait à voir deux choses : un échec de
+  `cargo tree` (masqué par `|| true` : liste vide, étape verte) et les
+  crates **locales**, exclues de l'examen des scripts de construction (un
+  `build.rs` du dépôt pouvait lancer un compilateur C sans la crate `cc`).
+  Désormais : `cargo tree` qui échoue ou ne rend rien ne conclut rien, toute
+  crate locale avec un script de construction ou un `links` est refusée,
+  une source introuvable aussi.
+- **Mutations** : `scripts/mutations.sh` lance `cargo mutants` et
+  `scripts/verifier-mutations.py` relit `outcomes.json` : un mutant n'est
+  tué que s'il a été **construit puis refusé par les tests** ; un échec de
+  construction est « non viable », compté à part ; un arbre non muté qui
+  échoue, un résultat absent ou vide ne concluent rien ; un survivant ou un
+  délai dépassé font échouer. Les deux campagnes de 0.2.4 et 0.2.5 relues
+  ainsi : 86 mutants, 62 tués, 24 non viables ; 55 mutants, 30 tués, 25 non
+  viables.
+- Essais ajoutés : test ignoré, test ni exécuté ni ignoré, `cargo tree` en
+  échec ou vide, crate `-sys`, crate locale qui compile du C dans son
+  `build.rs`, crate locale à `links`, source introuvable, échec de
+  construction compté comme tué, arbre non muté en échec, survivant, délai,
+  résultat absent. Le bloc d'essai des « mutants d'effacement », hérité
+  d'Onyx et sans objet ici, est retiré.
+
 ## 0.2.5 — 2026-12-12 · « Les entrées »
 
 Jalon O.2, tâche 3 : créer, modifier, révéler et supprimer une entrée.

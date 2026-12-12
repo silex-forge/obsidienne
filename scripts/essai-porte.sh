@@ -68,11 +68,29 @@ case "$args" in
     [[ "$FAKE" == list-empty ]] && exit 0
     printf 'alpha: test\nbeta: test\ngamma: test\n' ;;
   *" --exact "*)
+    done="test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out"
     case "$FAKE" in
       refused) chmod a-w "$work" "$work/times"; exit 101 ;;
       one-fails) [[ "$args" == *" beta "* ]] && exit 1 ;;
-      lost) [[ "$args" == *" beta "* ]] && { chmod a-w "$work/times"; exit 0; } ;;
+      lost) [[ "$args" == *" beta "* ]] && chmod a-w "$work/times" ;;
       linked) rm -f "$work/times"; ln -s /dev/null "$work/times" ;;
+      one-ignored) [[ "$args" == *" beta "* ]] &&
+        done="test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 2 filtered out" ;;
+      none-run) [[ "$args" == *" beta "* ]] &&
+        done="test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out" ;;
+    esac
+    echo "$done"
+    exit 0 ;;
+  *" tree "*)
+    here="$(cd "$(dirname "$0")/.." && pwd)"
+    case "$FAKE" in
+      tree-fails) echo "error: failed to load manifest" >&2; exit 101 ;;
+      tree-empty) exit 0 ;;
+      tree-ok) echo "fake v0.1.0 ($here/crates/fake)" ;;
+      tree-sys) printf 'fake v0.1.0 (%s)\nzstd-sys v2.0.0\n' "$here/crates/fake" ;;
+      tree-build) printf 'fake v0.1.0 (%s)\ncfake v0.1.0 (%s)\n' "$here/crates/fake" "$here/crates/cfake" ;;
+      tree-links) printf 'fake v0.1.0 (%s)\nlfake v0.1.0 (%s)\n' "$here/crates/fake" "$here/crates/lfake" ;;
+      tree-lost) echo "perdue v9.9.9" ;;
     esac
     exit 0 ;;
 esac
@@ -93,6 +111,52 @@ expect fail "Miri, un résultat perdu" "1 tests verts sur 3" miri_case lost
 expect fail "Miri, fichier de travail remplacé par un lien" "pas un fichier ordinaire" miri_case linked
 expect fail "Miri, liste illisible" "illisible ou non écrite" miri_case list-fails
 expect fail "Miri, aucun test listé" "aucun test listé" miri_case list-empty
+expect ok "Miri, un test ignoré compté à part" "2 tests verts et 1 ignorés (non exécutés) sur 3" miri_case one-ignored
+expect fail "Miri, un test ni exécuté ni ignoré" "Échecs sous Miri" miri_case none-run
+
+# --- aucun C : crates locales factices, arbre rendu par le faux cargo.
+mkdir -p "$root/crates/cfake/src" "$root/crates/lfake/src"
+for c in fake cfake lfake; do
+    printf '[package]\nname = "%s"\nversion = "0.1.0"\n' "$c" >"$root/crates/$c/Cargo.toml"
+done
+echo 'links = "z"' >>"$root/crates/lfake/Cargo.toml"
+# Un script de construction qui compile du C sans passer par la crate `cc`.
+printf '%s\n' 'fn main() {' \
+    '    std::process::Command::new("cc").args(["-c", "src/natif.c"]).status().unwrap();' \
+    '}' >"$root/crates/cfake/build.rs"
+echo 'int natif(void) { return 1; }' >"$root/crates/cfake/src/natif.c"
+no_c_case() { FAKE="$1" PATH="$PWD/$root/bin:$PATH" no_c; }
+expect ok "aucun C, arbre propre" "1 crates examinées, dont 1 locales" no_c_case tree-ok
+expect fail "aucun C, cargo tree échoue" "cargo tree a échoué" no_c_case tree-fails
+expect fail "aucun C, cargo tree ne rend rien" "aucune crate listée" no_c_case tree-empty
+expect fail "aucun C, crate -sys" "zstd-sys 2.0.0 : crate de code C" no_c_case tree-sys
+expect fail "aucun C, crate locale qui compile du C dans build.rs" "cfake 0.1.0 : script de construction hors liste blanche" no_c_case tree-build
+expect fail "aucun C, crate locale qui déclare links" "lfake 0.1.0 : links = z" no_c_case tree-links
+expect fail "aucun C, source introuvable" "perdue 9.9.9 : source introuvable" no_c_case tree-lost
+
+# --- mutations : relecture du résultat de cargo mutants.
+phase() { printf '{"phase":"%s","process_status":%s}' "$1" "$2"; }
+outcomes() {
+    local base="$1" caught="$2"
+    printf '{"outcomes":[{"scenario":"Baseline","summary":"Success","phase_results":[%s]},' "$base"
+    printf '{"scenario":{"Mutant":{"name":"m1"}},"summary":"CaughtMutant","phase_results":[%s]},' "$caught"
+    printf '{"scenario":{"Mutant":{"name":"m2"}},"summary":"%s","phase_results":[%s]}]}' "$3" "$4"
+}
+good_base="$(phase Build '"Success"'),$(phase Test '"Success"')"
+killed="$(phase Build '"Success"'),$(phase Test '{"Failure":101}')"
+broken="$(phase Build '{"Failure":101}')"
+mutations_case() { outcomes "$@" >"$root/outcomes.json" && python3 -I scripts/verifier-mutations.py "$root/outcomes.json"; }
+expect ok "mutations, un tué et un non viable" "2 mutants, 1 tués (construits puis refusés par les tests), 1 non viables" \
+    mutations_case "$good_base" "$killed" Unviable "$broken"
+expect fail "mutations, échec de construction compté comme tué" "compté tué sans avoir été construit" \
+    mutations_case "$good_base" "$broken" Unviable "$broken"
+expect fail "mutations, arbre non muté qui ne se construit pas" "rien n'est conclu" \
+    mutations_case "$broken" "$killed" Unviable "$broken"
+expect fail "mutations, un survivant" "survivant : m2" \
+    mutations_case "$good_base" "$killed" MissedMutant "$good_base"
+expect fail "mutations, un délai dépassé" "délai dépassé : m2" \
+    mutations_case "$good_base" "$killed" Timeout "$(phase Build '"Success"')"
+expect fail "mutations, résultat absent" "rien n'est conclu" python3 -I scripts/verifier-mutations.py "$root/absent.json"
 
 # --- fuzzing, par un faux banc
 cat >"$root/bin/fuzz" <<'EOF'
@@ -115,25 +179,6 @@ expect fail "fuzzing, une cible échoue" "deux a échoué" fuzz_case one-fails
 expect fail "fuzzing, une cible échoue avant qu'on l'attende" "un a échoué" fuzz_case first-fails-fast
 expect fail "fuzzing, liste illisible" "--list a échoué" fuzz_case list-fails
 expect fail "fuzzing, aucune cible listée" "aucune cible listée" fuzz_case list-empty
-
-# --- mutants d'effacement : un échec de construction n'est pas un mutant
-# tué, et les sources restent intactes.
-if [[ -f scripts/mutants-effacement.py ]]; then
-    cat >"$root/bin/cargo" <<'EOF'
-#!/usr/bin/env bash
-echo "error: failed to write: No space left on device (os error 28)" >&2
-exit 101
-EOF
-    chmod +x "$root/bin/cargo"
-    mutants_case() { PATH="$PWD/$root/bin:$PATH" python3 -I scripts/mutants-effacement.py; }
-    sources() { find crates/onyx-crypto/src -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum; }
-    before="$(sources)"
-    expect fail "mutants d'effacement, construction impossible" "rien n'est conclu" mutants_case
-    if [[ "$(sources)" != "$before" ]]; then
-        echo "ÉCHEC de l'essai : les mutants ont laissé une source modifiée" >&2
-        failures=$((failures + 1))
-    fi
-fi
 
 rm -rf "$root"
 if ((failures > 0)); then

@@ -96,65 +96,11 @@ if [[ "$MODE" != "--miri-only" ]]; then
     step "construction no_std (x86_64-unknown-none)"
     cargo build --locked --quiet -p obsidienne-format -p obsidienne-core --target x86_64-unknown-none
 
-    # Aucun code C (décision du 2026-12-11) : ni crate `*-sys`, ni liaison
-    # FFI, ni outil de construction de C (`cc`, `cmake`, `bindgen`,
-    # `pkg-config`), dépendances de développement et de construction
-    # comprises, pour l'hôte et pour la cible sans `std`. La vérification
-    # croisée passe par les vecteurs versés dans tests/vecteurs/.
-    step "aucun code C dans l'arbre de dépendances"
-    host="$(rustc -vV | sed -n 's/^host: //p')"
-    for target in "$host" x86_64-unknown-none; do
-        bad="$(cargo tree --locked --workspace --all-features -e all --target "$target" \
-            --prefix none --format '{p}' | awk '{print $1}' | sort -u |
-            grep -E -- '-sys$|^(cc|cmake|bindgen|pkg-config|libc|vcpkg|openssl|autocfg-c)$' || true)"
-        if [[ -n "$bad" ]]; then
-            echo "code C ou FFI dans l'arbre pour $target : $bad" >&2
-            exit 1
-        fi
-    done
-
-    # Liste noire complétée par deux contrôles positifs (relecture d'Onyx,
-    # M-7) : aucune crate ne déclare `links` (lien vers une bibliothèque
-    # native), et seules les crates de la liste blanche, à leur version
-    # épinglée, ont un script de construction (`cpufeatures`, relu : il
-    # n'exécute que `rustc`). Les crates prises par git (Onyx) sont lues dans
-    # leur extraction.
-    step "aucun lien natif, scripts de construction en liste blanche"
-    for target in "$host" x86_64-unknown-none; do
-        cargo tree --locked --workspace --all-features -e all --target "$target" \
-            --prefix none --format '{p}'
-    done | awk '$2 ~ /^v[0-9]/ && $3 !~ /^\(\// {print $1, substr($2, 2)}' | sort -u |
-        python3 -I -c '
-import glob, os, sys, tomllib
-allowed = {"cpufeatures 0.3.2"}
-home = os.environ.get("CARGO_HOME", os.path.expanduser("~/.cargo"))
-def manifest(name, version):
-    for path in glob.glob(f"{home}/registry/src/*/{name}-{version}/Cargo.toml"):
-        return path
-    for path in glob.glob(f"{home}/git/checkouts/*/*/**/Cargo.toml", recursive=True):
-        package = tomllib.load(open(path, "rb")).get("package", {})
-        version_field = package.get("version")
-        if package.get("name") == name and version_field in (version, {"workspace": True}):
-            return path
-    return None
-bad = []
-for line in sys.stdin:
-    name, version = line.split()
-    found = manifest(name, version)
-    if not found:
-        bad.append(f"{name} {version} : source introuvable")
-        continue
-    package = tomllib.load(open(found, "rb"))["package"]
-    root = os.path.dirname(found)
-    build = package.get("build", "build.rs" if os.path.exists(f"{root}/build.rs") else False)
-    links = package.get("links")
-    if links:
-        bad.append(f"{name} {version} : links = {links}")
-    if build and f"{name} {version}" not in allowed:
-        bad.append(f"{name} {version} : script de construction hors liste blanche")
-if bad:
-    sys.exit("\n".join(bad))
-'
+    # Aucun code C (décision du 2026-12-11) : voir scripts/aucun-c.py, et
+    # `no_c` dans scripts/porte.sh. La vérification croisée passe par les
+    # vecteurs versés dans tests/vecteurs/.
+    step "aucun code C, aucun lien natif, scripts de construction en liste blanche"
+    no_c
 
     # La porte elle-même : chaque étape qui compte ses résultats échoue s'il
     # en manque, et aucun fichier de travail suspect n'est relu.

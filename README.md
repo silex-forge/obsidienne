@@ -9,7 +9,7 @@ L'obsidienne est un verre volcanique noir et opaque, au tranchant le plus
 fin : on y voit son reflet, jamais à travers. Une application qui s'adresse au
 coffre voit sa demande aboutir ; elle ne voit jamais le coffre.
 
-**État : 0.2.5 — jalon O.1 clos, jalon O.2 (moteur du coffre) en cours :
+**État : 0.2.6 — jalon O.1 clos, jalon O.2 (moteur du coffre) en cours :
 tâches 1 à 3, stockage et compteur simulés, création, verrouillage et
 ouverture d'un coffre, entrées (créer, modifier, révéler et supprimer sur
 ticket) ; la cryptographie vient d'Onyx
@@ -155,7 +155,17 @@ Découpage et règles communes : [docs/plans/00-decoupage-et-regles.md](docs/pla
 ```sh
 ./check.sh            # tout : documents, révision et fonctionnalités d'Onyx, fmt, clippy, tests, doc, no_std, aucun C, essai de la porte, fuzzing court, Miri
 ./check.sh --no-miri  # sans Miri, pour itérer vite
+scripts/mutations.sh target/mutants -f crates/obsidienne-core/src/vault.rs  # mutations, relues par scripts/verifier-mutations.py
 ```
+
+La porte ne conclut que sur ce qu'elle a vu, et `scripts/essai-porte.sh`
+(lancé par `check.sh`) le prouve sur des cas fabriqués : un test que Miri n'a
+pas exécuté est compté **à part**, jamais comme vert ; le contrôle « aucun
+C » échoue si `cargo tree` échoue ou ne rend rien, et il examine aussi les
+crates **locales** (un `build.rs` du dépôt qui lancerait un compilateur C
+est refusé) ; un mutant n'est **tué** que s'il a été construit puis refusé
+par les tests (un échec de construction est « non viable », compté à part),
+et rien n'est conclu si l'arbre non muté échoue.
 
 La chaîne stable vient de `rust-toolchain.toml` (1.96.0) ; Miri tourne sur
 une chaîne nocturne figée (`nightly-2026-12-06`). La construction est

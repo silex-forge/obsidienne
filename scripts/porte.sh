@@ -84,23 +84,44 @@ fuzz_all() {
     echo "fuzzing : $ok cibles vertes sur ${#targets[@]} listées"
 }
 
+# no_c : aucun code C dans l'arbre de dépendances, pour l'hôte et pour la
+# cible sans `std` (scripts/aucun-c.py). Échoue si `cargo tree` échoue ou ne
+# rend rien : une liste qu'on n'a pas pu lire ne prouve rien.
+no_c() {
+    local host target out tree=""
+    host="$(rustc -vV | sed -n 's/^host: //p')"
+    for target in "$host" x86_64-unknown-none; do
+        out="$(cargo tree --locked --workspace --all-features -e all --target "$target" \
+            --prefix none --format '{p}')" || {
+            echo "aucun C : cargo tree a échoué pour $target, rien n'est conclu" >&2
+            return 1
+        }
+        tree+="$out"$'\n'
+    done
+    printf '%s' "$tree" | python3 -I scripts/aucun-c.py
+}
+
 # miri_all : chaque test des paquets MIRI_PACKAGES dans son propre processus
 # Miri, MIRI_JOBS à la fois, MIRI_TEST_SECONDS au plus chacun, après une
 # compilation commune. Journaux dans MIRI_WORK (sous target/, et non sous
 # /tmp : ils restent lisibles après la fin, même après un redémarrage). Un
 # test n'est vert que s'il a écrit sa ligne dans `times` : un disque plein ou
 # une écriture refusée (ni `failed` ni `times` écrits) laissent un compte
-# court, et l'étape échoue au lieu de passer pour verte.
+# court, et l'étape échoue au lieu de passer pour verte. Un test que Miri
+# n'a pas exécuté (`#[ignore]`, `cfg_attr(miri, ignore)`) est compté **à
+# part**, jamais comme vert ; un processus qui finit bien sans avoir ni
+# exécuté ni ignoré son test est un échec.
 miri_all() {
     export MIRIFLAGS="${MIRIFLAGS:-}"
     local cargo=(cargo "+${MIRI_TOOLCHAIN}" miri test --locked --quiet --all-features)
     local jobs="${MIRI_JOBS:-2}" limit="${MIRI_TEST_SECONDS:-600}"
     local work="${MIRI_WORK:-target/miri-check}"
-    local dir pkg t name target expected passed f
+    local dir pkg t name target expected passed ignored f
     rm -rf "$work"
     mkdir -p "$work"
     : >"$work/list"
     : >"$work/times"
+    : >"$work/ignored"
     for pkg in "${MIRI_PACKAGES[@]}"; do
         "${cargo[@]}" -p "$pkg" --no-run
     done
@@ -130,7 +151,16 @@ miri_all() {
             echo "$1 $2 $3" >>"$work/failed"
             return
         }
-        echo "$((SECONDS - start)) s  $1 $2 $3" >>"$work/times"
+        if ! work_file "$log" 2>/dev/null; then
+            echo "$1 $2 $3" >>"$work/failed"
+        elif grep -q '^test result: ok\. 1 passed; 0 failed; 0 ignored;' "$log"; then
+            echo "$((SECONDS - start)) s  $1 $2 $3" >>"$work/times"
+        elif grep -q '^test result: ok\. 0 passed; 0 failed; 1 ignored;' "$log"; then
+            echo "$1 $2 $3" >>"$work/ignored"
+        else
+            echo "résultat du test ni exécuté ni ignoré" >>"$log"
+            echo "$1 $2 $3" >>"$work/failed"
+        fi
     }
     work_file "$work/list" || return 1
     expected="$(wc -l <"$work/list")"
@@ -166,9 +196,17 @@ miri_all() {
     # un fichier ordinaire borné (work_file ci-dessus).
     sort -rn "$work/times" | sed -n 1,8p
     passed="$(wc -l <"$work/times")"
-    if ((passed != expected)); then
+    work_file "$work/ignored" || return 1
+    ignored="$(wc -l <"$work/ignored")"
+    if ((passed + ignored != expected)); then
         echo "Miri : $passed tests verts sur $expected listés (résultats manquants : disque plein, écriture refusée ou test perdu)" >&2
         return 1
     fi
-    echo "Miri : $passed tests verts sur $expected listés"
+    if ((ignored > 0)); then
+        echo "Ignorés sous Miri (non exécutés, donc non prouvés par lui) :"
+        sed -n 1,50p "$work/ignored"
+        echo "Miri : $passed tests verts et $ignored ignorés (non exécutés) sur $expected listés"
+    else
+        echo "Miri : $passed tests verts sur $expected listés"
+    fi
 }
