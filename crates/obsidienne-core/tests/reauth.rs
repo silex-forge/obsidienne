@@ -1,5 +1,5 @@
 //! Réauthentification (plan O.2, tâche 7 ; attaque V10) : révéler,
-//! supprimer et lier exigent un ticket émis pour **cette** action sur
+//! supprimer, lier et régler exigent un ticket émis pour **cette** action sur
 //! **cette** entrée.
 
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
@@ -12,7 +12,7 @@ use obsidienne_core::clock::Instant;
 use obsidienne_core::ticket::{Action, ReauthTicket};
 use obsidienne_core::vault::VaultError;
 use obsidienne_format::crypto::RandomSource;
-use obsidienne_format::{EntryId, FormatError, Link, Text, limits};
+use obsidienne_format::{EntryId, FormatError, Link, Settings, Text, limits};
 
 fn app_link(id: &str) -> Link {
     Link::App(Text::new(id).unwrap())
@@ -44,6 +44,13 @@ fn attempt(
     rng: &mut dyn RandomSource,
 ) -> Result<(), VaultError> {
     match action {
+        Action::Configure => {
+            let allowed = Settings {
+                clipboard: true,
+                ..Settings::DEFAULT
+            };
+            open.configure(ticket, allowed, now, rng)
+        }
         Action::Reveal(id) => open.reveal(ticket, id, now).map(drop),
         Action::Delete(id) => open.delete(ticket, id, now, rng),
         Action::Bind(id) => open.bind(
@@ -68,6 +75,7 @@ fn attaque_v10_reveler_sans_reauth() {
         Action::Reveal(first),
         Action::Delete(first),
         Action::Bind(first),
+        Action::Configure,
     ] {
         // Jamais émis.
         let forged = ReauthTicket::from_bytes([0x5a; 32]);
@@ -80,6 +88,7 @@ fn attaque_v10_reveler_sans_reauth() {
             Action::Reveal(second),
             Action::Delete(second),
             Action::Bind(second),
+            Action::Configure,
         ];
         let mut refused = vec![(forged, T0)];
         for other in others.into_iter().filter(|other| *other != action) {
@@ -113,11 +122,13 @@ fn attaque_v10_reveler_sans_reauth() {
     assert_eq!(open.len(), 2);
     assert_eq!(open.candidates(&app("org.example.courriel")).len(), 1);
     assert_eq!(open.candidates(&app("org.example.autre")).len(), 0);
+    assert_eq!(*open.settings(), Settings::DEFAULT);
 
     // Réemployé : la première présentation vaut, la seconde non.
     for action in [
         Action::Reveal(first),
         Action::Bind(first),
+        Action::Configure,
         Action::Delete(first),
     ] {
         let ticket = open.tickets_mut().issue(action, T0);
@@ -129,6 +140,7 @@ fn attaque_v10_reveler_sans_reauth() {
         );
     }
     assert_eq!(open.len(), 1);
+    assert!(open.settings().clipboard);
 }
 
 #[test]

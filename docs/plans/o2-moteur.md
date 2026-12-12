@@ -142,6 +142,8 @@ pub fn uniform_below(bound: u32, rng: &mut dyn RandomSource) -> Result<u32, GenE
 | 5. Correspondance | 0.2.9 | fait : `binding::matches` (identité exacte, origine exacte), `attaque_v7_origine_voisine`, `local.…` refusée comme cible (`LocalTarget`) |
 | 6. Remise | 0.2.10 | fait : `candidates`, `release` sur `ConsentTicket` ; `attaque_v1_demande_sans_ticket`, `attaque_v2_identite_etrangere` ; effacement prouvé à l'allocateur de test. Écart : le demandeur est rendu par le vérificateur du ticket, jamais passé à `release` ; TOTP non remis |
 | 7. Réauthentification | 0.2.10 | fait pour `reveal`, `delete`, `bind` (`attaque_v10_reveler_sans_reauth`) ; `export` et `reinforce` avec les tâches 12 et 9 |
+| 8. Verrouillage | 0.2.12 | fait : `session::Vault`, `VaultError::Locked`, `inactivite_verrouille`, `verrou_efface_les_cles` (tas seulement : la pile n'est pas vue) |
+| 10. Presse-papiers | 0.2.12 | fait : `politique_presse_papiers_coupe_par_defaut`, `Open::configure` sur ticket `Action::Configure` |
 
 Écarts, tâche 3 : le vérificateur de tickets est un troisième paramètre du
 coffre (`Locked<S, C, T>`) ; `upsert` prend l'heure UTC (dates de

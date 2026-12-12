@@ -3,6 +3,46 @@
 Chaque version a son entrée, la plus récente en tête. Format :
 `## X.Y.Z — AAAA-MM-JJ · « titre »`.
 
+## 0.2.12 — 2026-12-12 · « Le verrou »
+
+Jalon O.2, tâches 8 et 10 : verrouillage, inactivité, réglages (décisions D5
+et D17).
+
+- Module `session` : `Vault` porte un coffre verrouillé ou ouvert et fait la
+  bascule. Toute demande passe par `Vault::open(instant)` ; après `lock`,
+  elle rend `VaultError::Locked`. `unlock` rouvre (une mauvaise clé laisse le
+  coffre verrouillé et intact ; un coffre déjà ouvert rend `AlreadyOpen`
+  sans vérifier la clé ni se fermer).
+- `inactivite_verrouille` (horloge simulée) : le coffre se verrouille de
+  lui-même quand il est resté sans demande aussi longtemps que son réglage
+  (5 min par défaut) — une milliseconde avant, la demande est servie et
+  repousse l'échéance ; à l'échéance exacte, le coffre est verrouillé et le
+  reste. `Vault::tick` fait la même chose sans demande, sur une minuterie.
+  Une horloge qui recule ne verrouille pas. Le réglage du catalogue est
+  respecté (60 s dans l'essai) et survit au verrouillage.
+- `verrou_efface_les_cles` (allocateur de test, hors Miri) : les trois clés
+  du coffre (clé du coffre, clé du catalogue, clé d'enveloppe), retrouvées
+  par le format, ne sont dans aucun bloc libéré par un verrouillage, par un
+  verrouillage pour inactivité après une écriture, par une ouverture
+  refusée, ni par un coffre ouvert qu'on lâche. Témoin : une clé libérée
+  sans effacement est vue. Limite écrite dans le test : il ne voit pas la
+  pile.
+- `Open::configure(ticket, réglages, …)` change les réglages sur ticket
+  `Action::Configure` ; seul `head` est réécrit.
+  `politique_presse_papiers_coupe_par_defaut` : le presse-papiers est coupé
+  à la création ; le permettre sans ticket valide est refusé
+  (`ReauthRequired`) sans rien écrire ; un délai d'inactivité hors de 60 s
+  à 24 h est refusé par le format avant toute écriture ; avec un ticket, le
+  réglage change et survit à la réouverture.
+- `attaque_v10_reveler_sans_reauth` couvre aussi `configure`.
+- Format : `settings_out_of_bounds_are_not_written` écrit ce qui était déjà
+  vrai — un réglage que la lecture refuserait ne s'écrit pas.
+- Écart au plan : « `lock` puis tout appel → `Locked` » est tenu par
+  `Vault` ; `Locked` et `Open` restent deux types, et un coffre verrouillé
+  n'a aucune méthode qui touche aux entrées.
+- Mutations sur `session` et `vault` : 52 mutants, 32 tués, 20 non viables,
+  aucun survivant.
+
 ## 0.2.11 — 2026-12-12 · « Onyx 0.13.0 »
 
 Bascule sur Onyx corrigé (v0.13.0, révision `aaf71fd`), seule, sans autre

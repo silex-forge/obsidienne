@@ -33,6 +33,8 @@ pub enum Action {
     Delete(EntryId),
     /// Remplacer les liens de cette entrée.
     Bind(EntryId),
+    /// Changer les réglages du coffre (inactivité, presse-papiers).
+    Configure,
 }
 
 macro_rules! opaque_ticket {

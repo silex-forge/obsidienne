@@ -269,6 +269,28 @@ fn catalogue_round_trip_is_exact() {
     );
 }
 
+/// Ce que la lecture refuserait ne s'écrit pas : un réglage d'inactivité
+/// hors bornes rendrait le coffre illisible.
+#[test]
+fn settings_out_of_bounds_are_not_written() {
+    let mut rng = TestRng(3);
+    let (mut cat, _) = sample_catalogue(&mut rng, &Key32::from_bytes([9; 32]), &[5; 16]);
+    for inactivity_s in [0, 59, 86_401, u32::MAX] {
+        cat.settings.inactivity_s = inactivity_s;
+        assert_eq!(
+            catalogue::encode(&cat).err(),
+            Some(FormatError::BadSettings),
+            "{inactivity_s}"
+        );
+    }
+    for inactivity_s in [60, 86_400] {
+        cat.settings.inactivity_s = inactivity_s;
+        let bytes = catalogue::encode(&cat).unwrap();
+        let back = catalogue::decode(bytes.expose(), &mut Budget::new()).unwrap();
+        assert_eq!(back.settings.inactivity_s, inactivity_s);
+    }
+}
+
 #[test]
 fn catalogue_rules() {
     let mut rng = TestRng(2);

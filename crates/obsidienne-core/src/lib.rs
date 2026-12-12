@@ -15,6 +15,7 @@ pub mod clock;
 pub mod counter;
 pub mod entries;
 pub mod fill;
+pub mod session;
 pub mod store;
 pub mod ticket;
 pub mod vault;

@@ -59,6 +59,10 @@ pub enum VaultError {
     /// L'action exige un ticket de réauthentification valide pour elle
     /// (jamais émis, déjà présenté, expiré ou émis pour une autre action).
     ReauthRequired,
+    /// Le coffre est verrouillé (ou vient de l'être pour inactivité).
+    Locked,
+    /// Le coffre est déjà ouvert.
+    AlreadyOpen,
     /// La remise exige un ticket de consentement valide pour cette entrée
     /// (jamais émis, déjà présenté, expiré ou émis pour une autre entrée).
     BadTicket,
@@ -109,6 +113,8 @@ impl fmt::Display for VaultError {
             Self::StaleCounter => f.write_str("le compteur garde la trace d'un autre coffre"),
             Self::NoEntry => f.write_str("entrée inconnue"),
             Self::ReauthRequired => f.write_str("réauthentification exigée"),
+            Self::Locked => f.write_str("coffre verrouillé"),
+            Self::AlreadyOpen => f.write_str("le coffre est déjà ouvert"),
             Self::BadTicket => f.write_str("ticket de consentement refusé"),
             Self::NotBound => f.write_str("entrée non liée au demandeur"),
             Self::LocalTarget => {
@@ -368,6 +374,26 @@ impl<S: Store, C: Counter, T: TicketVerifier> Open<S, C, T> {
     /// Vrai si le coffre n'a aucune entrée.
     pub fn is_empty(&self) -> bool {
         self.head.catalogue.records.is_empty()
+    }
+
+    /// Remplace les réglages du coffre (délai d'inactivité, presse-papiers
+    /// permis ou non). Seul `head` est réécrit.
+    ///
+    /// # Errors
+    /// [`VaultError::ReauthRequired`] sans ticket valide pour
+    /// `Action::Configure` ; `Format(BadSettings)` pour un délai hors
+    /// bornes, avant toute écriture ; les refus de l'écriture.
+    pub fn configure(
+        &mut self,
+        auth: ReauthTicket,
+        settings: Settings,
+        now: Instant,
+        rng: &mut dyn RandomSource,
+    ) -> Result<(), VaultError> {
+        self.reauth(auth, &Action::Configure, now)?;
+        let mut catalogue = self.head.catalogue.clone();
+        catalogue.settings = settings;
+        self.commit(catalogue, None, None, rng)
     }
 
     /// Présente `auth` au vérificateur pour `action` ; tout refus est
