@@ -22,7 +22,7 @@ use obsidienne_core::entries::EntryDraft;
 use obsidienne_core::store::{FileName, MemStore, Store, StoreError};
 use obsidienne_core::ticket::{Action, MemTickets, ReauthTicket};
 use obsidienne_core::vault::{Locked, Unsettled, VaultError};
-use obsidienne_format::crypto::{CryptoError, RandomSource, SecretBytes};
+use obsidienne_format::crypto::{CryptoError, Key32, RandomSource, SecretBytes, aead};
 use obsidienne_format::{
     Catalogue, EntryBody, EntryId, FormatError, Kind, Link, Record, Settings, Text, check_rollback,
     entry, head, keys, limits,
@@ -219,15 +219,36 @@ fn upsert_refuses_before_writing() {
     assert_eq!(password(&mut open, id), b"mot de test 1");
 }
 
+/// Tirages qui rendent toujours le même identifiant ; nonces et clés
+/// viennent d'un vrai générateur.
+struct SameId(TestRng);
+
+impl RandomSource for SameId {
+    fn fill(&mut self, out: &mut [u8]) -> Result<(), CryptoError> {
+        out.fill(0x42);
+        Ok(())
+    }
+
+    fn nonce(&mut self) -> Result<aead::Nonce, CryptoError> {
+        self.0.nonce()
+    }
+
+    fn key(&mut self) -> Result<Key32, CryptoError> {
+        self.0.key()
+    }
+}
+
 #[test]
 fn an_identifier_drawn_twice_is_refused() {
     let mut open = fresh(1);
+    let mut rng = SameId(TestRng(10));
     let id = open
-        .upsert(login("Un", b"mot de test 1"), 1, &mut TestRng(10))
+        .upsert(login("Un", b"mot de test 1"), 1, &mut rng)
         .unwrap();
-    // Une source qui rejoue les mêmes octets tire le même identifiant.
+    assert_eq!(id, [0x42; 16]);
+    // Le même identifiant tiré une seconde fois : la source est défaillante.
     assert_eq!(
-        open.upsert(login("Deux", b"mot de test 2"), 1, &mut TestRng(10)),
+        open.upsert(login("Deux", b"mot de test 2"), 1, &mut rng),
         Err(VaultError::Format(FormatError::Crypto(CryptoError::Random)))
     );
     assert_eq!((open.len(), open.records()[0].id), (1, id));

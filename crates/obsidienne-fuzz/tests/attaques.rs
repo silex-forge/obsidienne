@@ -71,7 +71,7 @@ fn attaque_v12_entree_ancienne() {
     let uuid = opened.header.vault_uuid;
     let mut record = opened.catalogue.records[0].clone();
     let mut rng = Rng::new(5);
-    let ek = obsidienne_format::crypto::Key32::random(&mut rng).unwrap();
+    let ek = obsidienne_format::crypto::RandomSource::key(&mut rng).unwrap();
     let body = obsidienne_format::EntryBody {
         password: Some(obsidienne_format::crypto::SecretBytes::copy_of(
             b"nouveau mot de passe de test",

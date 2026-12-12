@@ -38,12 +38,13 @@ pub const MAX_FIELD_NAME: usize = 64;
 pub const MAX_FIELD_VALUE: usize = 1024;
 /// Graine TOTP, en octets.
 pub const MAX_TOTP_SECRET: usize = 64;
-/// Politique d'Argon2id du coffre, en lecture comme en écriture : au plus
-/// 256 Mio, quatre passes et quatre voies (la politique par défaut d'Onyx,
-/// qui contient le réglage par défaut d'Obsidienne, 256 Mio, t = 3, p = 4).
-/// Un en-tête au-delà est refusé avant tout calcul : il ne peut coûter plus
-/// d'un essai d'Argon2id à ces plafonds.
-pub const KDF_POLICY: crate::crypto::KdfPolicy = crate::crypto::KdfPolicy::DEFAULT;
+/// Argon2id d'un coffre renforcé neuf : 128 Mio, 3 passes, 4 voies.
+/// **Provisoire** : valeurs proposées par Onyx pour une connexion (0,77 s au
+/// minimum mesuré sur une machine chargée), pas encore figées. En lecture
+/// comme en écriture, les bornes sont celles d'Onyx (`KdfParams::new`) : de
+/// 64 à 256 Mio, 3 ou 4 passes, 1 à 4 voies ; un en-tête au-delà est refusé
+/// avant tout calcul et toute allocation.
+pub const KDF_DEFAULT: (u32, u32, u32) = (131_072, 3, 4);
 /// Granule du remplissage.
 pub const PAD: usize = 256;
 /// Unités du compteur de travail d'un décodage.

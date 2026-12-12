@@ -89,13 +89,15 @@ borne + 1.
 | `PAD` | 256 o | granule du remplissage |
 | `DECODE_BUDGET` | 2²⁰ unités | compteur de travail d'un décodage (une unité par section, enregistrement, lien, étiquette ou champ visité) |
 
-Les trois plafonds d'Argon2id sont la politique `KDF_POLICY` du code
-(`onyx_crypto::KdfPolicy::DEFAULT`, Onyx 0.5.0), appliquée **en lecture**
-(`KdfParams::from_untrusted`, avant tout calcul : un en-tête hostile coûte
-au plus un essai à 256 Mio et quatre passes, et non plus 1 Gio et 64
-passes, relecture d'Onyx I-5) **et en écriture** (la création refuse des
-paramètres que la lecture refuserait). Le réglage par défaut, 256 Mio,
-t = 3, p = 4, y tient. Les planchers sont ceux d'Onyx.
+Les bornes d'Argon2id sont celles d'Onyx (0.13.0), tenues **par
+construction** : des paramètres n'existent que par `KdfParams::new`, qui
+refuse tout ce qui en sort. Elles valent donc **en lecture** (avant tout
+calcul et toute allocation : un en-tête hostile coûte au plus un essai à
+256 Mio, quatre passes et quatre voies) **et en écriture** (un coffre écrit
+peut toujours être relu). Le réglage d'un coffre renforcé neuf est
+`KDF_DEFAULT` : 128 Mio, t = 3, p = 4. **Provisoire** : ce sont les valeurs
+qu'Onyx propose pour une connexion (0,77 s au minimum mesuré sur une machine
+chargée), pas encore figées.
 
 ## 3. Clés
 
@@ -106,13 +108,22 @@ sur 8 octets petit-boutistes :
 ```
 HKDF_O(sel, [m₁, …, mₖ], domaine, [c₁, …, cⱼ])
     = HKDF-SHA-512(sel, IKM  = LE64(|m₁|) ‖ m₁ ‖ … ‖ LE64(|mₖ|) ‖ mₖ,
-                        info = LE64(|domaine|) ‖ domaine ‖ LE64(|c₁|) ‖ c₁ ‖ … ‖ LE64(|cⱼ|) ‖ cⱼ,
+                        info = LE64(|domaine|) ‖ domaine ‖ LE64(|sel|) ‖ sel ‖ LE64(|c₁|) ‖ c₁ ‖ … ‖ LE64(|cⱼ|) ‖ cⱼ,
                         L = 32)
 ```
 
+Le sel est la clé de l'extraction (RFC 5869) **et** il est répété dans
+`info`, précédé de sa longueur, juste après le domaine : HMAC confond des
+clés différentes (une clé courte est complétée de zéros, une clé plus longue
+qu'un bloc est remplacée par son empreinte), et deux sels différents
+doivent donner deux entrées différentes. Une matière d'entrée sans aucun
+octet est refusée (`EmptyKeyMaterial`) ; le coffre n'en présente jamais.
+
 Depuis 0.2.2 (Onyx 0.7.1) : jusque-là, IKM et `info` étaient de simples
 concaténations, ambiguës ; **toutes les clés dérivées ont changé**, et les
-coffres de test avec elles (aucun coffre réel n'existait).
+coffres de test avec elles (aucun coffre réel n'existait). Depuis 0.2.11
+(Onyx 0.13.0), le sel est encadré dans `info` : **toutes les clés dérivées
+ont changé une seconde fois**, et les coffres de test ont été réengendrés.
 
 ### 3.1 VSK, remise par `accountd` (exigence X1)
 
@@ -472,9 +483,13 @@ réécrit.
 ## 9. Vecteurs de test
 
 **Ces vecteurs ne sont pas des octets stables.** Ils suivent le format tant
-qu'il n'est pas figé (voir l'en-tête de ce document) : la prochaine révision
-d'Onyx (sel de HKDF encadré) changera encore toutes les clés dérivées, et
-`coffres.txt`, `hkdf.txt` et `coffres-lus.txt` seront réengendrés. Toute la
+qu'il n'est pas figé (voir l'en-tête de ce document) : la révision 0.13.0
+d'Onyx (sel de HKDF encadré) a changé toutes les clés dérivées, et
+`coffres.txt`, `hkdf.txt` et `coffres-lus.txt` ont été réengendrés en
+0.2.11. Les octets d'un coffre ne se recalculent plus : identifiants, sels,
+clés et nonces sortent du générateur d'Onyx, qui ne rejoue pas ; les coffres
+committés sont **relus** (par Obsidienne et par le lecteur indépendant), et
+non réécrits à l'identique. Toute la
 cryptographie d'Obsidienne passe par un seul module,
 `obsidienne_format::crypto`, seul à nommer Onyx.
 
@@ -491,5 +506,5 @@ cas de HKDF encadrée.
 |---|---|---|---|
 | `argon2id.txt` | quatre cas aux paramètres d'Obsidienne (64 Mio, t = 3, p = 1 et 4 ; 64 Mio, t = 4, p = 2, phrase accentuée ; 256 Mio, t = 3, p = 4, le défaut) | référence C `argon2` 20190702, recoupée par OpenSSL 4.1.0, hors du dépôt | Obsidienne (`vecteurs::argon2id_comme_la_reference_c`) |
 | `hkdf.txt` | huit dérivations de la hiérarchie (VWK ordinaire, renforcée, avec récupération ; RWK ; K_cat ; K_wrap ; K_exp ; sel vide), par morceaux d'IKM et de contexte | OpenSSL 4.1.0 (`cryptography` 50.0.2), l'encadrement d'Onyx écrit en Python d'après sa conception, hors du dépôt ; réengendré en 0.2.2 | Obsidienne, par `hkdf_sha512` puis par chaque fonction de `keys` (`vecteurs::hkdf_comme_openssl`) |
-| `coffres.txt` | les trois coffres de test (ordinaire, renforcé, renforcé avec récupération), `head` et entrées octet par octet, avec VSK, phrase, RK et VK attendue | `obsidienne-vecteurs` | Obsidienne les réécrit à l'identique (format figé, `vecteurs::coffres_de_test_figes`) |
+| `coffres.txt` | les trois coffres de test (ordinaire, renforcé, renforcé avec récupération), `head` et entrées octet par octet, avec VSK, phrase, RK et VK attendue | `obsidienne-vecteurs` | Obsidienne les rouvre : clé de coffre attendue, même contenu qu'un coffre de test neuf (`vecteurs::coffres_de_test_figes`) |
 | `coffres-lus.txt` | ce qu'un lecteur écrit d'après cette spécification seule a dérivé de `coffres.txt` : VWK, VK, K_cat, K_wrap, chaque EK, chaque clair | lecteur indépendant en Python (HChaCha20 recalculé, OpenSSL pour le reste), hors du dépôt | Obsidienne retrouve chaque valeur dans le même ordre (`vecteurs::coffres_lus_par_un_lecteur_independant`) |

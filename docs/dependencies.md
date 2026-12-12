@@ -16,7 +16,7 @@ d'audit de chaque primitive est détaillé dans
 
 | Crate | Version | Rôle |
 |---|---|---|
-| `onyx-crypto` | 0.7.1, révision de `onyx.rev` | enveloppes sûres des primitives ci-dessous |
+| `onyx-crypto` | 0.13.0, révision de `onyx.rev` | enveloppes sûres des primitives ci-dessous |
 
 Onyx (depuis 0.3.0) n'a aucune fonctionnalité par défaut. Obsidienne n'active que
 les familles qu'elle emploie : `password` (Argon2id), `kdf` (HKDF-SHA-512),

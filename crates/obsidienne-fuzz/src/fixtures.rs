@@ -2,7 +2,7 @@
 //! avec clé de récupération. Tout ce qu'ils contiennent — clés, phrase, mots
 //! de passe, titres — est un **vecteur de test**, jamais un secret.
 
-use obsidienne_format::crypto::{KdfParams, Key32, SecretBytes};
+use obsidienne_format::crypto::{KdfParams, Key32, RandomSource, SecretBytes};
 use obsidienne_format::{
     Catalogue, EntryBody, FormatError, Kind, Link, Meta, Record, Settings, Text, entry, head,
 };
@@ -124,7 +124,7 @@ fn entries(
         if let Some(b) = id.first_mut() {
             *b = n;
         }
-        let ek = Key32::random(rng)?;
+        let ek = RandomSource::key(rng)?;
         let file = entry::seal_entry(uuid, &id, 1, &ek, &body, rng)?;
         let (ek_nonce, ek_sealed) = entry::wrap_entry_key(wrap, uuid, &id, 1, &ek, rng)?;
         records.push(Record {
@@ -159,7 +159,7 @@ pub fn build(name: &'static str) -> Result<TestVault, FormatError> {
         _ => 3,
     };
     let mut rng = Rng::new(0x6f62_7369_0000_0000 | seed);
-    let vsk = Key32::random(&mut rng)?;
+    let vsk = RandomSource::key(&mut rng)?;
     let reinforce = match name {
         "ordinaire" => None,
         _ => Some(head::Reinforce {

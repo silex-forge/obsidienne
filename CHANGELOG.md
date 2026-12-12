@@ -3,6 +3,54 @@
 Chaque version a son entrée, la plus récente en tête. Format :
 `## X.Y.Z — AAAA-MM-JJ · « titre »`.
 
+## 0.2.11 — 2026-12-12 · « Onyx 0.13.0 »
+
+Bascule sur Onyx corrigé (v0.13.0, révision `aaf71fd`), seule, sans autre
+fonctionnalité. **Toutes les clés dérivées changent** : le sel de HKDF est
+désormais encadré dans `info`. Le format garde le numéro 1 (aucun coffre réel
+n'existe ; il n'est figé qu'à la première version qui le déclare stable).
+
+- `onyx.rev`, `Cargo.toml` et `Cargo.lock` épinglés sur
+  `aaf71fd109be5e28343550d89aea143a65512af6`.
+- Seul `obsidienne_format::crypto` a dû suivre l'interface d'Onyx. Les
+  tirages : `RandomSource` d'Onyx a disparu ; le trait du même nom est
+  maintenant celui d'Obsidienne (`fill`, `nonce`, `key`), servi par le
+  générateur d'Onyx (`Generator`), ensemencé par une `EntropySource` qu'il
+  contrôle à chaque tirage. Un nonce ne se fabrique plus autrement. Le
+  module `crypto::once` sert les bancs d'essai (un générateur neuf par
+  tirage).
+- Argon2id : `KdfParams::new` seul, borné par construction (64 à 256 Mio, 3
+  ou 4 passes, 1 à 4 voies) ; `KDF_POLICY` et `from_untrusted` disparaissent,
+  la lecture refuse toujours un en-tête hors bornes avant tout calcul, et des
+  paramètres hors bornes ne se construisent plus en écriture. Nouveau
+  `limits::KDF_DEFAULT`, réglage d'un coffre renforcé neuf : 128 Mio, 3
+  passes, 4 voies, **provisoire** (valeurs proposées par Onyx, non figées).
+- `EmptyKeyMaterial` (matière d'entrée vide refusée par HKDF) : rendue telle
+  quelle sous `FormatError::Crypto` ; le coffre ne dérive que de clés de
+  32 octets.
+- Vecteurs réengendrés : `coffres.txt` (trois coffres de test), `hkdf.txt`
+  et `coffres-lus.txt`. Le lecteur indépendant (Python, OpenSSL, HChaCha20
+  recalculé, hors du dépôt), adapté au nouvel encadrement d'après la
+  spécification, a rouvert les trois coffres : 8 HKDF, 4 Argon2id, 3 coffres
+  recoupés. `argon2id.txt` est inchangé.
+- Les octets d'un coffre ne se recalculent plus (le générateur d'Onyx ne
+  rejoue pas) : `coffres_de_test_figes` **rouvre** les coffres committés
+  (clé de coffre attendue, même contenu qu'un coffre de test neuf, refus sans
+  la phrase) au lieu de les réécrire à l'identique ;
+  `coupure_a_chaque_ecriture` compare les états par titre ; l'identifiant
+  tiré deux fois est rejoué par un tirage de test.
+- Nouveau test `pile_morte_apres_argon2id` : après une dérivation, aucune
+  copie de la clé dans 768 Kio de pile morte (témoin : des copies laissées
+  jusqu'à 320 Kio sont vues). Vert en `dev` et en `release` ; **rouge si les
+  dépendances sont compilées sans optimisation** (une copie, essai fait) :
+  c'est le défaut d'Onyx 0.13.0 relevé par sa relecture, contenu ici par
+  `[profile.dev.package."*"] opt-level = 3`, déjà en place. `check.sh` joue
+  désormais le test `effacement` aussi en `release`.
+- README : limites écrites (le contrôle « aucun C » est un garde-fou et non
+  une garantie, quatre contournements connus ; effacement de la pile lié aux
+  profils ; 48 Kio de pile réécrits par opération). Format §2.3, §3 et §9,
+  dépendances à jour.
+
 ## 0.2.10 — 2026-12-12 · « La remise »
 
 Jalon O.2, tâches 6 et 7 : remise sur consentement (décisions D1, D3, D4 ;

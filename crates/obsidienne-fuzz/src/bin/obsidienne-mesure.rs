@@ -50,7 +50,7 @@ fn opening(n: usize) -> Result<String, String> {
     for _ in 0..n {
         let mut rec = generate::record(&mut rng);
         rec.kind = obsidienne_format::Kind::Login;
-        let ek = Key32::random(&mut rng).map_err(err)?;
+        let ek = obsidienne_format::crypto::RandomSource::key(&mut rng).map_err(err)?;
         let body = EntryBody {
             password: Some(SecretBytes::copy_of(b"mot de passe de demonstration")),
             ..EntryBody::default()

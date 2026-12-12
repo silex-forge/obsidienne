@@ -11,7 +11,7 @@ use alloc::vec::Vec;
 use core::mem;
 
 use obsidienne_format::crypto::digest::sha256;
-use obsidienne_format::crypto::{CryptoError, Key32, RandomSource, rng};
+use obsidienne_format::crypto::{CryptoError, RandomSource};
 use obsidienne_format::{
     Budget, EntryBody, EntryId, FormatError, Kind, Link, Meta, Record, entry, limits,
 };
@@ -103,7 +103,7 @@ impl<S: Store, C: Counter, T: TicketVerifier> Open<S, C, T> {
             (id, version, old.created, Ok(at))
         } else {
             let mut id = [0u8; 16];
-            rng::fill_checked(rng, &mut id)?;
+            rng.fill(&mut id)?;
             match self.search(&id) {
                 // Un identifiant déjà pris : la source d'aléa est défaillante.
                 Ok(_) => return Err(CryptoError::Random.into()),
@@ -111,7 +111,7 @@ impl<S: Store, C: Counter, T: TicketVerifier> Open<S, C, T> {
             }
         };
         let uuid = self.head.header.vault_uuid;
-        let ek = Key32::random(rng)?;
+        let ek = rng.key()?;
         let file = entry::seal_entry(&uuid, &id, version, &ek, &body, rng)?;
         let (ek_nonce, ek_sealed) =
             entry::wrap_entry_key(&self.head.keys.wrap, &uuid, &id, version, &ek, rng)?;

@@ -99,6 +99,11 @@ if [[ "$MODE" != "--miri-only" ]]; then
     step "cargo test"
     cargo test --locked --workspace --all-features
 
+    # La pile morte après HKDF et Argon2id, aussi dans le profil livré : ce
+    # qu'une primitive y laisse dépend de l'optimisation.
+    step "effacement de la pile en release (obsidienne-fuzz, test effacement)"
+    cargo test --locked --release --all-features -p obsidienne-fuzz --test effacement
+
     step "cargo doc (avertissements refusés)"
     RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --all-features --no-deps --quiet
 

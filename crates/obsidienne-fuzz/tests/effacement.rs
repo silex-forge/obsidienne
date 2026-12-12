@@ -21,7 +21,7 @@ use std::mem::MaybeUninit;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use obsidienne_format::crypto::{Domain, Key32, SecretBytes, hkdf_sha512};
+use obsidienne_format::crypto::{Domain, KdfParams, Key32, SecretBytes, argon, hkdf_sha512};
 
 /// Motif reconnaissable : 32 octets qu'aucun autre bloc ne contient.
 const MARK: u8 = 0xa7;
@@ -110,7 +110,7 @@ fn debug_ne_montre_rien() {
 
 const SALT: &[u8] = b"sel de test";
 const IKM: &[u8] = b"cle d'entree de test, 32 octets!";
-const INFO: &[u8] = b"obsidienne.mesure.q9";
+const INFO: &[u8; 20] = b"obsidienne.mesure.q9";
 const STACK: usize = 64 * 1024;
 
 /// Dérivation par la crate `hkdf` nue, sans balayage de la pile.
@@ -163,4 +163,62 @@ fn pile_morte_apres_hkdf() {
     // future de `hkdf` corrige #215, ce témoin le signalera).
     assert!(raw > 0, "la mesure ne voit plus les copies de la crate nue");
     assert_eq!(ours, 0, "copies de la clé dérivée restées dans la pile");
+}
+
+/// Zone de pile morte fouillée après Argon2id : bien plus que ce qu'Onyx
+/// réécrit (48 Kio), parce que la copie cherchée peut être plus bas.
+const DEEP: usize = 768 * 1024;
+
+/// Compte les copies des 16 premiers octets de `needle` dans les `DEEP`
+/// octets de pile morte sous l'appelant.
+#[inline(never)]
+fn deep_dead_stack_copies(needle: &[u8; 32]) -> usize {
+    let mut area = MaybeUninit::<[u8; DEEP]>::uninit();
+    let base = area.as_mut_ptr().cast::<u8>();
+    let mut bytes = vec![0u8; DEEP];
+    for (i, b) in bytes.iter_mut().enumerate() {
+        // SAFETY (au sens pratique) : lecture d'octets non initialisés de
+        // notre propre cadre ; c'est précisément la mesure voulue.
+        *b = unsafe { std::ptr::read_volatile(base.add(i)) };
+    }
+    black_box(&mut area);
+    bytes.windows(16).filter(|w| *w == &needle[..16]).count()
+}
+
+/// Témoin : laisse des copies de `key` tous les 64 Kio, jusqu'à 320 Kio
+/// sous l'appelant — plus bas que ce qu'Onyx réécrit.
+#[inline(never)]
+fn leave_deep_copies(key: &[u8; 32]) {
+    let mut frame = [0u8; 320 * 1024];
+    for chunk in frame.chunks_mut(64 * 1024) {
+        chunk[..32].copy_from_slice(key);
+    }
+    black_box(&mut frame);
+}
+
+#[inline(never)]
+fn derive_argon2id(out: &mut [u8; 32]) {
+    let params = KdfParams::new(65_536, 3, 1).unwrap();
+    let key = argon::argon2id(&params, b"vecteur de test : phrase", &[0x5a; 16]).unwrap();
+    out.copy_from_slice(key.expose());
+}
+
+/// Après Argon2id, aucune copie de la clé dérivée ne reste dans la pile
+/// morte. Vaut pour les profils de ce dépôt, où les dépendances sont
+/// compilées en `opt-level = 3` même en `dev` ; `check.sh` joue ce test en
+/// `dev` et en `release`. Sans optimisation, Onyx 0.13.0 laisse une copie
+/// plus bas que la zone qu'il réécrit (relecture d'Onyx, R3-1).
+#[test]
+fn pile_morte_apres_argon2id() {
+    // Le fil de test a 2 Mio de pile : la fouille de 768 Kio y tient.
+    let mut key = [0u8; 32];
+    derive_argon2id(&mut key);
+    let found = deep_dead_stack_copies(black_box(&key));
+    // Témoin : la fouille voit une copie laissée en profondeur.
+    leave_deep_copies(black_box(&key));
+    let witness = deep_dead_stack_copies(black_box(&key));
+    key.fill(0);
+    eprintln!("pile morte après Argon2id : {found} copie(s) ; témoin : {witness}");
+    assert!(witness > 0, "la fouille ne voit pas une copie profonde");
+    assert_eq!(found, 0, "copies de la clé d'Argon2id restées dans la pile");
 }

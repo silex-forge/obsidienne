@@ -20,9 +20,10 @@ use obsidienne_format::{EntryId, limits};
 
 type Borrowed<'a> = Open<&'a mut MemStore, &'a mut MemCounter, MemTickets>;
 
-/// Ce qu'un coffre montre : génération, puis identifiant, version, titre et
-/// mot de passe de chaque entrée.
-type State = (u64, Vec<(EntryId, u64, String, Vec<u8>)>);
+/// Ce qu'un coffre montre : génération, puis titre, version et mot de passe
+/// de chaque entrée, par titre (l'identifiant d'une entrée neuve est tiré au
+/// sort : il diffère d'un essai à l'autre).
+type State = (u64, Vec<(String, u64, Vec<u8>)>);
 
 fn state(open: &mut Borrowed<'_>) -> State {
     let listed: Vec<_> = open
@@ -30,10 +31,11 @@ fn state(open: &mut Borrowed<'_>) -> State {
         .iter()
         .map(|r| (r.id, r.version, r.meta.title.as_str().to_owned()))
         .collect();
-    let entries = listed
+    let mut entries: Vec<_> = listed
         .into_iter()
-        .map(|(id, version, title)| (id, version, title, password(open, id)))
+        .map(|(id, version, title)| (title, version, password(open, id)))
         .collect();
+    entries.sort();
     (open.generation(), entries)
 }
 
@@ -124,6 +126,11 @@ fn coupure_a_chaque_ecriture() {
                 let mut counter = c.clone();
                 let mut reopened = open(&mut disk, &mut counter);
                 let found = state(&mut reopened);
+                let mut cited = vec![FileName::Head];
+                cited.extend(reopened.records().iter().map(|r| FileName::Entry {
+                    id: r.id,
+                    version: r.version,
+                }));
                 drop(reopened);
                 let context = format!("{what}, coupure après {cut}, {crash:?}, {result:?}");
                 // Jamais un mélange.
@@ -140,11 +147,6 @@ fn coupure_a_chaque_ecriture() {
                 assert_eq!(&found, expected, "{context}");
                 // L'ouverture a effacé les restes : le dossier ne contient
                 // que `head` et les fichiers que le catalogue cite.
-                let mut cited = vec![FileName::Head];
-                cited.extend(found.1.iter().map(|(id, version, ..)| FileName::Entry {
-                    id: *id,
-                    version: *version,
-                }));
                 assert_eq!(names(&disk), cited, "{context}");
                 // Et le compteur a rattrapé le dossier.
                 assert_eq!(

@@ -2,7 +2,9 @@
 //! corps d'entrée, coffres. Chaque valeur produite respecte les règles ; les
 //! cibles la mutent ensuite.
 
-use obsidienne_format::crypto::{Key32, RandomError, RandomSource, SecretBytes};
+use obsidienne_format::crypto::{
+    CryptoError, EntropySource, Key32, RandomError, RandomSource, SecretBytes, aead, once,
+};
 use obsidienne_format::{
     Catalogue, EntryBody, EntryId, Field, Kind, Link, Meta, Record, Settings, Text, Totp,
     TotpAlgorithm,
@@ -10,12 +12,26 @@ use obsidienne_format::{
 
 use crate::rng::Rng;
 
-/// Le générateur sert aussi de source d'aléa au format, pour des cas
-/// reproductibles (jamais pour un vrai coffre).
-impl RandomSource for Rng {
+/// Le générateur sert aussi de source d'entropie au format (jamais pour un
+/// vrai coffre) : chaque tirage passe par un générateur d'Onyx neuf.
+impl EntropySource for Rng {
     fn fill(&mut self, out: &mut [u8]) -> Result<(), RandomError> {
         Rng::fill(self, out);
         Ok(())
+    }
+}
+
+impl RandomSource for Rng {
+    fn fill(&mut self, out: &mut [u8]) -> Result<(), CryptoError> {
+        once::fill(self, out)
+    }
+
+    fn nonce(&mut self) -> Result<aead::Nonce, CryptoError> {
+        once::nonce(self)
+    }
+
+    fn key(&mut self) -> Result<Key32, CryptoError> {
+        once::key(self)
     }
 }
 

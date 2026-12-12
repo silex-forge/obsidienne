@@ -4,13 +4,13 @@
 //! vérifié avant le moindre Argon2id ou déchiffrement (V18).
 
 use crate::crypto::aead::{self, NONCE_LEN};
-use crate::crypto::{KdfParams, Key32, RandomSource, argon, rng};
+use crate::crypto::{KdfParams, Key32, RandomSource, argon};
 use crate::keys::{self, VaultKeys};
 use alloc::vec::Vec;
 
 use crate::catalogue::{self, Catalogue};
 use crate::entry::{check_sealed_len, nonce};
-use crate::limits::{self, MAX_CATALOGUE_PLAIN};
+use crate::limits::MAX_CATALOGUE_PLAIN;
 use crate::reader::Reader;
 use crate::writer::{put_u16, put_u32, put_u64, u32_len};
 use crate::{Budget, FormatError, pad};
@@ -164,14 +164,11 @@ pub fn create(
     reinforce: Option<&Reinforce<'_>>,
     rng: &mut dyn RandomSource,
 ) -> Result<Created, FormatError> {
-    if let Some(r) = reinforce {
-        // Tout coffre écrit doit pouvoir être relu (format §2.3).
-        let p = &r.params;
-        KdfParams::from_untrusted(p.m_kib(), p.t(), p.p(), &limits::KDF_POLICY)?;
-    }
+    // Tout coffre écrit peut être relu (format §2.3) : `KdfParams` ne se
+    // construit que dans les bornes que la lecture admet.
     let mut vault_uuid = [0u8; 16];
-    rng::fill_checked(rng, &mut vault_uuid)?;
-    let vk = Key32::random(rng)?;
+    rng.fill(&mut vault_uuid)?;
+    let vk = rng.key()?;
     let Some(reinforce) = reinforce else {
         let header = HeadHeader {
             vault_uuid,
@@ -193,7 +190,7 @@ pub fn create(
         });
     };
     let mut salt = [0u8; 16];
-    rng::fill_checked(rng, &mut salt)?;
+    rng.fill(&mut salt)?;
     let header = HeadHeader {
         vault_uuid,
         generation: 1,
@@ -207,7 +204,7 @@ pub fn create(
     let vwk = keys::vwk(vsk, &vault_uuid, header.flags(), Some(&r))?;
     let (vk_nonce, vk_sealed) = wrap(&vwk, &header.wrap_aad(VK_LABEL), &vk, rng)?;
     let (recovery, recovery_key) = if reinforce.recovery {
-        let rk = Key32::random(rng)?;
+        let rk = rng.key()?;
         let rwk = keys::rwk(vsk, &vault_uuid, &rk)?;
         let slot = wrap(&rwk, &header.wrap_aad(RECOVERY_LABEL), &vk, rng)?;
         (Some(slot), Some(rk))
@@ -270,7 +267,7 @@ fn parse(head: &[u8]) -> Result<Parsed<'_>, FormatError> {
         }
         None
     } else {
-        let params = KdfParams::from_untrusted(m, t, p, &limits::KDF_POLICY)?;
+        let params = KdfParams::new(m, t, p)?;
         if salt == [0; 16] {
             return Err(FormatError::KdfParams);
         }

@@ -125,23 +125,133 @@ fn argon2id_comme_la_reference_c() {
     }
 }
 
-/// Le format est figé : les coffres de test se réécrivent octet pour octet.
-/// Une différence est un changement du format v1, à décider et à noter.
+/// Un coffre de `coffres.txt`, tel qu'il est committé.
+struct Frozen {
+    name: String,
+    vsk: Key32,
+    passphrase: Option<Vec<u8>>,
+    vk: Vec<u8>,
+    head: Vec<u8>,
+    files: Vec<Vec<u8>>,
+}
+
+fn frozen() -> Vec<Frozen> {
+    let text = std::fs::read_to_string(folder().join("coffres.txt")).unwrap();
+    text.split("\n\n")
+        .map(|block| {
+            block
+                .lines()
+                .filter(|l| !l.starts_with('#'))
+                .filter_map(|l| l.split_once(" = "))
+                .collect::<Vec<_>>()
+        })
+        .filter(|b| !b.is_empty())
+        .map(|b| {
+            let one = |key: &str| {
+                let mut found = b.iter().filter(|(k, _)| *k == key).map(|(_, v)| *v);
+                let value = found.next().unwrap();
+                assert!(found.next().is_none(), "{key} en double");
+                value
+            };
+            Frozen {
+                name: one("coffre").to_owned(),
+                vsk: key(&hex(one("vsk"))),
+                passphrase: (one("phrase") != "-").then(|| hex(one("phrase"))),
+                vk: hex(one("vk")),
+                head: hex(one("head")),
+                files: b
+                    .iter()
+                    .filter(|(k, _)| *k == "entree")
+                    .map(|(_, v)| hex(v))
+                    .collect(),
+            }
+        })
+        .collect()
+}
+
+/// Clairs d'un coffre, dans l'ordre de `coffres-lus.txt` : titre,
+/// identifiant, liens, secrets de chaque entrée ; et ses clés d'entrée.
+fn contents(
+    head_bytes: &[u8],
+    files: &[Vec<u8>],
+    vsk: &Key32,
+    passphrase: Option<&[u8]>,
+) -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
+    use obsidienne_format::{Budget, Link, entry, head};
+    let opened = head::open(head_bytes, vsk, passphrase).unwrap();
+    let uuid = opened.header.vault_uuid;
+    assert_eq!(opened.catalogue.records.len(), files.len());
+    let mut eks = Vec::new();
+    let mut clear: Vec<Vec<u8>> = Vec::new();
+    for (rec, file) in opened.catalogue.records.iter().zip(files) {
+        let ek = entry::unwrap_entry_key(&opened.keys.wrap, &uuid, rec).unwrap();
+        eks.push(ek.expose().to_vec());
+        clear.push(rec.meta.title.as_bytes().to_vec());
+        if let Some(u) = &rec.meta.username {
+            clear.push(u.as_bytes().to_vec());
+        }
+        for link in &rec.meta.links {
+            let (Link::App(t) | Link::Web(t)) = link;
+            clear.push(t.as_bytes().to_vec());
+        }
+        let body =
+            entry::open_entry(file, &uuid, rec, &opened.keys.wrap, &mut Budget::new()).unwrap();
+        for secret in [&body.password, &body.notes].into_iter().flatten() {
+            clear.push(secret.expose().to_vec());
+        }
+    }
+    (clear, eks)
+}
+
+/// Les coffres de test committés restent lisibles : chacun s'ouvre avec sa
+/// clé (et sa phrase), rend la clé de coffre écrite à côté de lui, et
+/// contient exactement ce que le générateur de coffres de test y met. Leurs
+/// octets ne se recalculent pas : identifiants, sels, clés et nonces sortent
+/// du générateur d'Onyx, qui ne rejoue pas. Un coffre committé qui ne
+/// s'ouvre plus est un changement du format v1, à décider et à noter.
 #[test]
 fn coffres_de_test_figes() {
-    let committed = std::fs::read_to_string(folder().join("coffres.txt")).unwrap();
-    assert!(
-        fixtures::render().unwrap() == committed,
-        "coffres.txt diffère : le format v1 a changé"
+    use obsidienne_format::head;
+    let vaults = frozen();
+    assert_eq!(
+        vaults.iter().map(|v| v.name.as_str()).collect::<Vec<_>>(),
+        fixtures::NAMES
     );
+    for (v, name) in vaults.iter().zip(fixtures::NAMES) {
+        assert_eq!(
+            v.passphrase.as_deref(),
+            (name != "ordinaire").then_some(fixtures::PASSPHRASE),
+            "{name}"
+        );
+        let opened = head::open(&v.head, &v.vsk, v.passphrase.as_deref()).unwrap();
+        assert_eq!(opened.vk.expose().as_slice(), v.vk.as_slice(), "{name}");
+        assert_eq!(v.files.len(), 3, "{name}");
+        // Même contenu qu'un coffre de test neuf du même nom.
+        let fresh = fixtures::build(name).unwrap();
+        let (committed, _) = contents(&v.head, &v.files, &v.vsk, v.passphrase.as_deref());
+        let (rebuilt, _) = contents(&fresh.head, &fresh.files, &fresh.vsk, fresh.passphrase);
+        assert_eq!(committed, rebuilt, "{name}");
+        // Sans la phrase, un coffre renforcé reste fermé.
+        if v.passphrase.is_some() {
+            assert!(head::open(&v.head, &v.vsk, None).is_err(), "{name}");
+        }
+    }
+    // Le fichier a la forme que le générateur écrit.
+    let shape = |text: &str| -> Vec<String> {
+        text.lines()
+            .map(|l| l.split(" = ").next().unwrap_or_default().to_owned())
+            .collect()
+    };
+    let committed = std::fs::read_to_string(folder().join("coffres.txt")).unwrap();
+    assert_eq!(shape(&fixtures::render().unwrap()), shape(&committed));
 }
 
 /// Ce qu'un lecteur indépendant (écrit d'après la spécification seule, hors
-/// du dépôt) a dérivé des coffres de test : Obsidienne retrouve chaque clé
-/// intermédiaire et chaque clair, dans le même ordre.
+/// du dépôt) a dérivé des coffres de test committés : Obsidienne retrouve
+/// chaque clé intermédiaire et chaque clair, dans le même ordre.
 #[test]
 fn coffres_lus_par_un_lecteur_independant() {
-    use obsidienne_format::{Budget, Link, entry, head};
+    use obsidienne_format::head;
     let text = std::fs::read_to_string(folder().join("coffres-lus.txt")).unwrap();
     let mut blocks = text
         .split("\n\n")
@@ -153,7 +263,8 @@ fn coffres_lus_par_un_lecteur_independant() {
                 .collect::<Vec<_>>()
         })
         .filter(|b| !b.is_empty());
-    for name in fixtures::NAMES {
+    for v in frozen() {
+        let name = &v.name;
         let read = blocks.next().unwrap();
         let get = |key: &str| -> Vec<Vec<u8>> {
             read.iter()
@@ -161,8 +272,7 @@ fn coffres_lus_par_un_lecteur_independant() {
                 .map(|(_, v)| hex(v))
                 .collect()
         };
-        assert_eq!(read[0], ("coffre".to_owned(), name.to_owned()));
-        let v = fixtures::build(name).unwrap();
+        assert_eq!(read[0], ("coffre".to_owned(), name.clone()));
         let header = head::read_header(&v.head).unwrap();
         let r = header
             .reinforced
@@ -171,36 +281,12 @@ fn coffres_lus_par_un_lecteur_independant() {
         let vwk =
             obsidienne_format::keys::vwk(&v.vsk, &header.vault_uuid, header.flags(), r.as_ref())
                 .unwrap();
-        let opened = head::open(&v.head, &v.vsk, v.passphrase).unwrap();
+        let opened = head::open(&v.head, &v.vsk, v.passphrase.as_deref()).unwrap();
         assert_eq!(get("vwk"), vec![vwk.expose().to_vec()], "{name}");
         assert_eq!(get("vk"), vec![opened.vk.expose().to_vec()], "{name}");
         assert_eq!(get("k_cat"), vec![opened.keys.catalogue.expose().to_vec()]);
         assert_eq!(get("k_wrap"), vec![opened.keys.wrap.expose().to_vec()]);
-        let mut eks = Vec::new();
-        let mut clear: Vec<Vec<u8>> = Vec::new();
-        for (rec, file) in opened.catalogue.records.iter().zip(&v.files) {
-            let ek = entry::unwrap_entry_key(&opened.keys.wrap, &header.vault_uuid, rec).unwrap();
-            eks.push(ek.expose().to_vec());
-            clear.push(rec.meta.title.as_bytes().to_vec());
-            if let Some(u) = &rec.meta.username {
-                clear.push(u.as_bytes().to_vec());
-            }
-            for link in &rec.meta.links {
-                let (Link::App(t) | Link::Web(t)) = link;
-                clear.push(t.as_bytes().to_vec());
-            }
-            let body = entry::open_entry(
-                file,
-                &header.vault_uuid,
-                rec,
-                &opened.keys.wrap,
-                &mut Budget::new(),
-            )
-            .unwrap();
-            for secret in [&body.password, &body.notes].into_iter().flatten() {
-                clear.push(secret.expose().to_vec());
-            }
-        }
+        let (clear, eks) = contents(&v.head, &v.files, &v.vsk, v.passphrase.as_deref());
         assert_eq!(get("ek"), eks, "{name}");
         assert_eq!(get("clair"), clear, "{name}");
     }

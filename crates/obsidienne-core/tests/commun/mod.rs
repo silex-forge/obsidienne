@@ -18,7 +18,9 @@ use obsidienne_core::store::{FileName, MemStore, Store, StoreError};
 use obsidienne_core::ticket::{Action, MemTickets};
 use obsidienne_core::vault::{Locked, Open, VaultError};
 use obsidienne_format::crypto::digest::sha256;
-use obsidienne_format::crypto::{Key32, RandomError, RandomSource, SecretBytes};
+use obsidienne_format::crypto::{
+    CryptoError, EntropySource, Key32, RandomError, RandomSource, SecretBytes, aead, once,
+};
 use obsidienne_format::{
     Catalogue, EntryBody, EntryId, Kind, Meta, Record, RollbackRecord, Settings, Text, entry, head,
     keys,
@@ -28,6 +30,20 @@ use obsidienne_format::{
 pub struct TestRng(pub u64);
 
 impl RandomSource for TestRng {
+    fn fill(&mut self, out: &mut [u8]) -> Result<(), CryptoError> {
+        once::fill(self, out)
+    }
+
+    fn nonce(&mut self) -> Result<aead::Nonce, CryptoError> {
+        once::nonce(self)
+    }
+
+    fn key(&mut self) -> Result<Key32, CryptoError> {
+        once::key(self)
+    }
+}
+
+impl EntropySource for TestRng {
     fn fill(&mut self, out: &mut [u8]) -> Result<(), RandomError> {
         for b in out {
             self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
@@ -44,6 +60,20 @@ impl RandomSource for TestRng {
 pub struct NoRng;
 
 impl RandomSource for NoRng {
+    fn fill(&mut self, out: &mut [u8]) -> Result<(), CryptoError> {
+        once::fill(self, out)
+    }
+
+    fn nonce(&mut self) -> Result<aead::Nonce, CryptoError> {
+        once::nonce(self)
+    }
+
+    fn key(&mut self) -> Result<Key32, CryptoError> {
+        once::key(self)
+    }
+}
+
+impl EntropySource for NoRng {
     fn fill(&mut self, _: &mut [u8]) -> Result<(), RandomError> {
         Err(RandomError)
     }
@@ -104,7 +134,7 @@ pub fn head_with_note(seed: u64) -> (Vec<u8>, FileName, Vec<u8>) {
     let uuid = created.header.vault_uuid;
     let keys = keys::derive(&created.vk, &uuid).unwrap();
     let (id, version) = ([7u8; 16], 1);
-    let ek = Key32::random(&mut rng).unwrap();
+    let ek = RandomSource::key(&mut rng).unwrap();
     let body = EntryBody {
         notes: Some(SecretBytes::copy_of(b"note de test")),
         ..EntryBody::default()

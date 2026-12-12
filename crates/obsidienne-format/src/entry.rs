@@ -321,7 +321,7 @@ pub fn unwrap_entry_key(
 }
 
 pub(crate) fn nonce(rng: &mut dyn RandomSource) -> Result<aead::Nonce, FormatError> {
-    Ok(aead::Nonce::random(rng)?)
+    Ok(rng.nonce()?)
 }
 
 /// Écrit le fichier d'une entrée.

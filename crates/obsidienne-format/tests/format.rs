@@ -12,7 +12,10 @@
     clippy::cast_possible_truncation
 )]
 
-use obsidienne_format::crypto::{KdfParams, Key32, RandomError, RandomSource, SecretBytes};
+use obsidienne_format::crypto::{
+    CryptoError, EntropySource, KdfParams, Key32, RandomError, RandomSource, SecretBytes, aead,
+    once,
+};
 use obsidienne_format::{
     Budget, Catalogue, EntryBody, Field, FormatError, Kind, Link, Meta, Record, RollbackRecord,
     Settings, Text, Totp, TotpAlgorithm, catalogue, check_rollback, entry, head, pad, text,
@@ -22,6 +25,20 @@ use obsidienne_format::{
 struct TestRng(u64);
 
 impl RandomSource for TestRng {
+    fn fill(&mut self, out: &mut [u8]) -> Result<(), CryptoError> {
+        once::fill(self, out)
+    }
+
+    fn nonce(&mut self) -> Result<aead::Nonce, CryptoError> {
+        once::nonce(self)
+    }
+
+    fn key(&mut self) -> Result<Key32, CryptoError> {
+        once::key(self)
+    }
+}
+
+impl EntropySource for TestRng {
     fn fill(&mut self, out: &mut [u8]) -> Result<(), RandomError> {
         for b in out {
             self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
@@ -56,7 +73,7 @@ fn text(s: &str) -> Text {
 fn record(id: u8, rng: &mut TestRng, wrap: &Key32, uuid: &[u8; 16]) -> (Record, Vec<u8>) {
     let mut entry_id = [0u8; 16];
     entry_id[15] = id;
-    let ek = Key32::random(rng).unwrap();
+    let ek = RandomSource::key(rng).unwrap();
     let body = EntryBody {
         password: Some(SecretBytes::copy_of(b"mot de passe de demonstration")),
         ..EntryBody::default()
@@ -672,7 +689,7 @@ fn reinforced_params_out_of_bounds_never_run_argon2() {
     );
     assert!(start.elapsed().as_millis() < 500);
 }
-
+/// Bornes d'Argon2id (format §2.3, `KdfParams::new` d'Onyx) :
 /// Politique d'Argon2id d'Obsidienne (format §2.3, Onyx `KdfPolicy`) :
 /// au-delà de 256 Mio, de quatre passes ou de quatre voies, un en-tête est
 /// refusé en le lisant, avant tout calcul (relecture d'Onyx I-5 : 1 Gio et
@@ -696,6 +713,9 @@ fn kdf_policy_bounds_reading_and_creation() {
         (262_145, 3, 1),
         (65_536, 5, 1),
         (65_536, 3, 5),
+        (65_535, 3, 1),
+        (65_536, 2, 1),
+        (65_536, 3, 0),
     ] {
         assert_eq!(header(m, t, p), Some(FormatError::KdfParams), "{m} {t} {p}");
     }
@@ -712,15 +732,27 @@ fn kdf_policy_bounds_reading_and_creation() {
         Some(FormatError::KdfParams)
     );
     assert!(start.elapsed().as_millis() < 500);
-    let too_strong = head::Reinforce {
-        params: KdfParams::new(524_288, 3, 1).unwrap(),
-        passphrase: PHRASE,
-        recovery: false,
-    };
-    assert_eq!(
-        head::create(&vsk(), Some(&too_strong), &mut rng).err(),
-        Some(FormatError::KdfParams)
-    );
+    // En écriture, des paramètres hors bornes ne se construisent même pas :
+    // un coffre écrit peut toujours être relu.
+    for (m, t, p) in [
+        (524_288, 3, 1),
+        (262_145, 3, 1),
+        (65_535, 3, 1),
+        (65_536, 2, 1),
+        (65_536, 5, 1),
+        (65_536, 3, 0),
+        (65_536, 3, 5),
+    ] {
+        assert_eq!(
+            KdfParams::new(m, t, p).err(),
+            Some(CryptoError::KdfParams),
+            "{m} {t} {p}"
+        );
+    }
+    // Le défaut provisoire d'un coffre renforcé est dans les bornes.
+    let (m, t, p) = obsidienne_format::limits::KDF_DEFAULT;
+    assert_eq!((m, t, p), (131_072, 3, 4));
+    assert!(KdfParams::new(m, t, p).is_ok());
 }
 
 // ---------------------------------------------------------------- entrées

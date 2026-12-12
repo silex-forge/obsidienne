@@ -9,15 +9,14 @@ L'obsidienne est un verre volcanique noir et opaque, au tranchant le plus
 fin : on y voit son reflet, jamais à travers. Une application qui s'adresse au
 coffre voit sa demande aboutir ; elle ne voit jamais le coffre.
 
-**État : 0.2.10 — jalon O.1 clos, jalon O.2 (moteur du coffre) en cours :
+**État : 0.2.11 — jalon O.1 clos, jalon O.2 (moteur du coffre) en cours :
 tâches 1 à 7, stockage et compteur simulés, création, verrouillage et
 ouverture d'un coffre, entrées (créer, modifier, révéler, lier et supprimer
 sur ticket), écriture atomique prouvée par coupure à chaque opération,
 correspondance exacte entre une entrée et un demandeur, remise d'un secret
 sur ticket de consentement ; la
 cryptographie vient d'Onyx
-0.7.1, corrigé après sa relecture adverse, dont Obsidienne ne compile que
-les familles qu'elle emploie.** Ce dépôt contient la conception (modèle de menace, architecture,
+0.13.0, dont Obsidienne ne compile que les familles qu'elle emploie.** Ce dépôt contient la conception (modèle de menace, architecture,
 cryptographie), la spécification du format du coffre, les questions ouvertes,
 le plan des jalons, et le premier code : `obsidienne-format` (le format v1 :
 hiérarchie de clés, en-tête, clé de récupération facultative, catalogue,
@@ -157,7 +156,7 @@ Découpage et règles communes : [docs/plans/00-decoupage-et-regles.md](docs/pla
 ## Vérifier
 
 ```sh
-./check.sh            # tout : documents, révision et fonctionnalités d'Onyx, fmt, clippy, tests, doc, no_std, aucun C, essai de la porte, fuzzing court, Miri
+./check.sh            # tout : documents, révision et fonctionnalités d'Onyx, fmt, clippy, tests, effacement en release, doc, no_std, aucun C, essai de la porte, fuzzing court, Miri
 ./check.sh --no-miri  # sans Miri, pour itérer vite
 scripts/mutations.sh target/mutants -f crates/obsidienne-core/src/vault.rs  # mutations, relues par scripts/verifier-mutations.py
 ```
@@ -170,6 +169,28 @@ crates **locales** (un `build.rs` du dépôt qui lancerait un compilateur C
 est refusé) ; un mutant n'est **tué** que s'il a été construit puis refusé
 par les tests (un échec de construction est « non viable », compté à part),
 et rien n'est conclu si l'arbre non muté échoue.
+
+**Limites écrites.**
+
+- Le contrôle « aucun C » est un **garde-fou, pas une garantie**. Il lit les
+  noms des crates de l'arbre et la présence de scripts de construction
+  (liste blanche par nom et version) ; il ne lit pas le code. Une relecture
+  d'Onyx a prouvé quatre contournements d'un contrôle de cette famille : une
+  dépendance git qui porte le nom et la version d'une crate en liste
+  blanche, une macro procédurale venue de git, un bloc étranger dont l'ABI
+  passe par une `macro_rules!`, un `extern` ou un attribut `link` écrits de
+  façon détournée. L'arbre réel d'Obsidienne n'a qu'une dépendance git,
+  Onyx, à une révision exacte, et ses bibliothèques interdisent `unsafe`
+  (`forbid(unsafe_code)`), sans lequel aucun bloc étranger ne s'appelle.
+- L'effacement de la pile après Argon2id vaut pour les profils de ce dépôt,
+  où les dépendances sont compilées en `opt-level = 3` même en `dev`
+  (`[profile.dev.package."*"]`). Sans optimisation, Onyx 0.13.0 laisse une
+  copie de la clé dérivée plus bas que la zone de pile qu'il réécrit
+  (48 Kio) : le test `pile_morte_apres_argon2id` la trouve alors, et il est
+  joué en `dev` et en `release` par `check.sh`. Qui change ces profils perd
+  cette propriété tant qu'Onyx n'est pas corrigé.
+- Chaque opération cryptographique d'Onyx réécrit 48 Kio de pile : c'est à
+  compter dans la pile de tout fil qui emploie le coffre.
 
 La chaîne stable vient de `rust-toolchain.toml` (1.96.0) ; Miri tourne sur
 une chaîne nocturne figée (`nightly-2026-12-06`). La construction est
@@ -184,7 +205,7 @@ Onyx à une révision exacte.
 2. `cargo update -p onyx-crypto`, pour que `Cargo.lock` le suive.
 3. `./check.sh` : l'étape « révision d'Onyx » refuse tout désaccord entre
    les trois ; les vecteurs et les coffres de test doivent passer inchangés.
-   Si Onyx change ses octets (comme en 0.4.0), réengendrer `coffres.txt`
+   Si Onyx change ses octets (comme en 0.4.0 et en 0.13.0), réengendrer `coffres.txt`
    (`cargo run -p obsidienne-fuzz --bin obsidienne-vecteurs`) puis
    `hkdf.txt` et `coffres-lus.txt` par le lecteur indépendant, hors du
    dépôt, et le dire dans le journal des versions.
