@@ -14,6 +14,7 @@ pub mod binding;
 pub mod clock;
 pub mod counter;
 pub mod entries;
+pub mod fill;
 pub mod store;
 pub mod ticket;
 pub mod vault;

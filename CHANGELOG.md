@@ -3,6 +3,48 @@
 Chaque version a son entrée, la plus récente en tête. Format :
 `## X.Y.Z — AAAA-MM-JJ · « titre »`.
 
+## 0.2.10 — 2026-12-12 · « La remise »
+
+Jalon O.2, tâches 6 et 7 : remise sur consentement (décisions D1, D3, D4 ;
+attaques V1 et V2) et réauthentification (D7 ; attaque V10).
+
+- Module `fill`. `Open::candidates(who)` ne rend que le titre et
+  l'identifiant de connexion des entrées liées au demandeur ; une entrée sans
+  lien n'est candidate pour personne. `Open::release(ticket, entrée, champs,
+  instant)` remet l'identifiant et le mot de passe demandés, rien d'autre.
+- Le demandeur n'est jamais un argument de `release` : c'est celui que le
+  ticket de consentement atteste (`TicketVerifier::consent`), et le secret ne
+  part que si l'entrée lui est liée.
+- `attaque_v1_demande_sans_ticket` : ticket jamais émis, réemployé, expiré
+  (30 s et une milliseconde ; à 30 s il vaut encore), émis pour une autre
+  entrée, ticket de réauthentification présenté comme consentement →
+  `BadTicket`, sans une seule opération sur le dossier.
+- `attaque_v2_identite_etrangere` : sept demandeurs munis d'un consentement
+  valide mais non liés à l'entrée (autre application, autre origine, origine
+  voisine, autre schéma, navigateur sans origine, entrée sans lien) →
+  `NotBound`.
+- Effacement (`tests/effacement.rs`, allocateur de test, hors Miri) : pendant
+  une remise, une révélation, une écriture et un verrouillage, aucun bloc
+  n'est libéré avec le mot de passe ou les notes en clair ; les notes,
+  déchiffrées avec le mot de passe, ne sortent pas d'une remise.
+- `ConsentTicket`, `TicketVerifier::consent`, `MemTickets::issue_consent`,
+  `TicketError::WrongEntry`, `CONSENT_TTL_MS` (30 s). Un consentement et une
+  réauthentification ne se remplacent pas l'un l'autre.
+- `Open::bind(ticket, entrée, liens, …)` remplace les liens d'une entrée sur
+  ticket `Action::Bind(entrée)` : seul `head` est réécrit, le fichier de
+  l'entrée et sa version ne changent pas ; une identité `local.…` et un
+  excès de liens sont refusés avant toute écriture. `upsert` continue de
+  refuser tout changement de liens.
+- `attaque_v10_reveler_sans_reauth` : révéler, supprimer et lier sans ticket,
+  avec un ticket d'une autre action sur la même entrée, de la même action
+  sur une autre entrée, expiré, réemployé, ou avec un consentement déguisé →
+  `ReauthRequired`, sans lecture ni écriture.
+- Écarts : le TOTP n'est pas encore remis (`FieldSet` n'a que l'identifiant
+  et le mot de passe) ; `export` et `reinforce` recevront leur ticket avec
+  les tâches 12 et 9.
+- Mutations sur `fill`, `ticket` et `entries` : 35 mutants, 24 tués, 11 non
+  viables, aucun survivant.
+
 ## 0.2.9 — 2026-12-12 · « Le lien exact »
 
 Jalon O.2, tâche 5 : correspondance entre une entrée et un demandeur

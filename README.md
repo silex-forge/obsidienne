@@ -9,11 +9,12 @@ L'obsidienne est un verre volcanique noir et opaque, au tranchant le plus
 fin : on y voit son reflet, jamais à travers. Une application qui s'adresse au
 coffre voit sa demande aboutir ; elle ne voit jamais le coffre.
 
-**État : 0.2.9 — jalon O.1 clos, jalon O.2 (moteur du coffre) en cours :
-tâches 1 à 5, stockage et compteur simulés, création, verrouillage et
-ouverture d'un coffre, entrées (créer, modifier, révéler et supprimer sur
-ticket), écriture atomique prouvée par coupure à chaque opération,
-correspondance exacte entre une entrée et un demandeur ; la
+**État : 0.2.10 — jalon O.1 clos, jalon O.2 (moteur du coffre) en cours :
+tâches 1 à 7, stockage et compteur simulés, création, verrouillage et
+ouverture d'un coffre, entrées (créer, modifier, révéler, lier et supprimer
+sur ticket), écriture atomique prouvée par coupure à chaque opération,
+correspondance exacte entre une entrée et un demandeur, remise d'un secret
+sur ticket de consentement ; la
 cryptographie vient d'Onyx
 0.7.1, corrigé après sa relecture adverse, dont Obsidienne ne compile que
 les familles qu'elle emploie.** Ce dépôt contient la conception (modèle de menace, architecture,

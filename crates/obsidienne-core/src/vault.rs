@@ -59,6 +59,11 @@ pub enum VaultError {
     /// L'action exige un ticket de réauthentification valide pour elle
     /// (jamais émis, déjà présenté, expiré ou émis pour une autre action).
     ReauthRequired,
+    /// La remise exige un ticket de consentement valide pour cette entrée
+    /// (jamais émis, déjà présenté, expiré ou émis pour une autre entrée).
+    BadTicket,
+    /// L'entrée n'est pas liée au demandeur que le ticket atteste.
+    NotBound,
     /// Un lien vise une identité locale (`local.…`) : elle n'est signée par
     /// personne, tout programme fabriqué sur la machine peut la porter.
     LocalTarget,
@@ -104,6 +109,8 @@ impl fmt::Display for VaultError {
             Self::StaleCounter => f.write_str("le compteur garde la trace d'un autre coffre"),
             Self::NoEntry => f.write_str("entrée inconnue"),
             Self::ReauthRequired => f.write_str("réauthentification exigée"),
+            Self::BadTicket => f.write_str("ticket de consentement refusé"),
+            Self::NotBound => f.write_str("entrée non liée au demandeur"),
             Self::LocalTarget => {
                 f.write_str("une identité locale ne peut pas être la cible d'un lien")
             }

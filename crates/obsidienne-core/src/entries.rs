@@ -7,12 +7,13 @@
 //! modifier une entrée ne change pas ses liens, qui décident à qui son
 //! secret peut être remis.
 
+use alloc::vec::Vec;
 use core::mem;
 
 use obsidienne_format::crypto::digest::sha256;
 use obsidienne_format::crypto::{CryptoError, Key32, RandomSource, rng};
 use obsidienne_format::{
-    Budget, EntryBody, EntryId, FormatError, Kind, Meta, Record, entry, limits,
+    Budget, EntryBody, EntryId, FormatError, Kind, Link, Meta, Record, entry, limits,
 };
 
 use crate::binding;
@@ -176,8 +177,52 @@ impl<S: Store, C: Counter, T: TicketVerifier> Open<S, C, T> {
         now: Instant,
     ) -> Result<EntryBody, VaultError> {
         self.reauth(auth, &Action::Reveal(id), now)?;
+        self.body(&id)
+    }
+
+    /// Remplace les liens d'une entrée : une action de gestion, jamais
+    /// faite depuis l'application liée. Seul `head` est réécrit ; le
+    /// fichier de l'entrée et sa version ne changent pas.
+    ///
+    /// # Errors
+    /// [`VaultError::ReauthRequired`] sans ticket valide pour
+    /// `Action::Bind(id)` ; [`VaultError::LocalTarget`] ;
+    /// [`VaultError::NoEntry`] ; toute règle du format violée, avant toute
+    /// écriture ; les refus de l'écriture.
+    pub fn bind(
+        &mut self,
+        auth: ReauthTicket,
+        id: EntryId,
+        mut links: Vec<Link>,
+        now: Instant,
+        utc: u64,
+        rng: &mut dyn RandomSource,
+    ) -> Result<(), VaultError> {
+        self.reauth(auth, &Action::Bind(id), now)?;
+        links.sort();
+        links.dedup();
+        if links.iter().any(binding::is_local) {
+            return Err(VaultError::LocalTarget);
+        }
         let at = self.position(&id)?;
-        let record = self.records().get(at).ok_or(VaultError::NoEntry)?;
+        let mut catalogue = self.head.catalogue.clone();
+        let record = catalogue.records.get_mut(at).ok_or(VaultError::NoEntry)?;
+        record.meta.links = links;
+        // Comme `upsert` : la date suit l'horloge, sans passer sous la création.
+        record.modified = utc.max(record.created);
+        self.commit(catalogue, None, None, rng)
+    }
+
+    /// Enregistrement de cette entrée.
+    pub(crate) fn record(&self, id: &EntryId) -> Result<&Record, VaultError> {
+        let at = self.position(id)?;
+        self.records().get(at).ok_or(VaultError::NoEntry)
+    }
+
+    /// Lit et déchiffre le corps de cette entrée. Le corps rendu s'efface
+    /// à sa libération.
+    pub(crate) fn body(&mut self, id: &EntryId) -> Result<EntryBody, VaultError> {
+        let record = self.record(id)?;
         let file = self.store.read(&file_of(record), limits::MAX_ENTRY_FILE)?;
         let body = entry::open_entry(
             &file,
