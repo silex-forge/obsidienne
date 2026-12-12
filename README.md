@@ -9,7 +9,7 @@ L'obsidienne est un verre volcanique noir et opaque, au tranchant le plus
 fin : on y voit son reflet, jamais à travers. Une application qui s'adresse au
 coffre voit sa demande aboutir ; elle ne voit jamais le coffre.
 
-**État : 0.2.6 — jalon O.1 clos, jalon O.2 (moteur du coffre) en cours :
+**État : 0.2.7 — jalon O.1 clos, jalon O.2 (moteur du coffre) en cours :
 tâches 1 à 3, stockage et compteur simulés, création, verrouillage et
 ouverture d'un coffre, entrées (créer, modifier, révéler et supprimer sur
 ticket) ; la cryptographie vient d'Onyx
@@ -25,7 +25,8 @@ dans son propre dépôt avec son historique : primitives épinglées derrière u
 interface sûre (nonce à usage unique par construction, séparation de domaine
 obligatoire, clés qui s'effacent), prise à une révision git exacte, écrite
 dans [`onyx.rev`](onyx.rev) et recoupée par `./check.sh`, avec ses seules
-fonctionnalités `password`, `kdf`, `aead`, `random` et `hash`. Six heures de
+fonctionnalités `password`, `kdf`, `aead`, `random` et `hash`, et nommée par
+un seul module (`obsidienne_format::crypto`). Six heures de
 fuzzing (plus de sept milliards de cas) sans un défaut, aucun mutant
 survivant hors deux équivalents, Miri vert. Rien ne s'installe encore sur
 Silex : le moteur du coffre est le jalon O.2, dont `obsidienne-core` porte

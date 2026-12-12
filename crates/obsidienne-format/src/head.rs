@@ -3,10 +3,10 @@
 //! chiffré. Ordre des vérifications fixé : tout ce qui est en clair est
 //! vérifié avant le moindre Argon2id ou déchiffrement (V18).
 
+use crate::crypto::aead::{self, NONCE_LEN};
+use crate::crypto::{KdfParams, Key32, RandomSource, argon, rng};
 use crate::keys::{self, VaultKeys};
 use alloc::vec::Vec;
-use onyx_crypto::aead::{self, NONCE_LEN};
-use onyx_crypto::{KdfParams, Key32, RandomSource, argon, rng};
 
 use crate::catalogue::{self, Catalogue};
 use crate::entry::{check_sealed_len, nonce};

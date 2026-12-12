@@ -43,7 +43,7 @@ pub const MAX_TOTP_SECRET: usize = 64;
 /// qui contient le réglage par défaut d'Obsidienne, 256 Mio, t = 3, p = 4).
 /// Un en-tête au-delà est refusé avant tout calcul : il ne peut coûter plus
 /// d'un essai d'Argon2id à ces plafonds.
-pub const KDF_POLICY: onyx_crypto::KdfPolicy = onyx_crypto::KdfPolicy::DEFAULT;
+pub const KDF_POLICY: crate::crypto::KdfPolicy = crate::crypto::KdfPolicy::DEFAULT;
 /// Granule du remplissage.
 pub const PAD: usize = 256;
 /// Unités du compteur de travail d'un décodage.

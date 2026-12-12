@@ -2,11 +2,11 @@
 //! corps d'entrée, coffres. Chaque valeur produite respecte les règles ; les
 //! cibles la mutent ensuite.
 
+use obsidienne_format::crypto::{Key32, RandomError, RandomSource, SecretBytes};
 use obsidienne_format::{
     Catalogue, EntryBody, EntryId, Field, Kind, Link, Meta, Record, Settings, Text, Totp,
     TotpAlgorithm,
 };
-use onyx_crypto::{Key32, RandomError, RandomSource, SecretBytes};
 
 use crate::rng::Rng;
 

@@ -78,6 +78,18 @@ if [[ "$MODE" != "--miri-only" ]]; then
         exit 1
     fi
 
+    # Onyx derrière un seul module : `obsidienne_format::crypto` est le seul
+    # fichier Rust du dépôt qui nomme `onyx_crypto`, et la bibliothèque du
+    # format la seule crate qui en dépend.
+    step "Onyx derrière un seul module (obsidienne_format::crypto)"
+    users="$(grep -rl --include='*.rs' 'onyx_crypto' crates | sort | tr '\n' ' ')"
+    manifests="$(grep -l '^onyx-crypto' crates/*/Cargo.toml | tr '\n' ' ')"
+    if [[ "$users" != "crates/obsidienne-format/src/crypto.rs " ||
+        "$manifests" != "crates/obsidienne-format/Cargo.toml " ]]; then
+        echo "Onyx nommé hors de sa façade : sources « $users », manifestes « $manifests »" >&2
+        exit 1
+    fi
+
     step "cargo fmt --check"
     cargo fmt --all -- --check
 

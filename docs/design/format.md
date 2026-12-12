@@ -467,6 +467,13 @@ réécrit.
 
 ## 9. Vecteurs de test
 
+**Ces vecteurs ne sont pas des octets stables.** Ils suivent le format tant
+qu'il n'est pas figé (voir l'en-tête de ce document) : la prochaine révision
+d'Onyx (sel de HKDF encadré) changera encore toutes les clés dérivées, et
+`coffres.txt`, `hkdf.txt` et `coffres-lus.txt` seront réengendrés. Toute la
+cryptographie d'Obsidienne passe par un seul module,
+`obsidienne_format::crypto`, seul à nommer Onyx.
+
 Produits à O.1 dans `tests/vecteurs/` (fichiers texte, blocs `clé = valeur`,
 hexadécimal), **marqués comme vecteurs de test** : aucune clé ni aucun mot de
 passe réel, des valeurs de démonstration tirées d'un générateur à graine fixe.

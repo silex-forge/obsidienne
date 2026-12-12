@@ -16,11 +16,11 @@
 use alloc::vec::Vec;
 use core::fmt;
 
+use obsidienne_format::crypto::{CryptoError, Key32, RandomSource};
 use obsidienne_format::head::{self, OpenedHead};
 use obsidienne_format::{
     Catalogue, FormatError, RollbackRecord, Settings, check_rollback, keys, limits,
 };
-use onyx_crypto::{CryptoError, Key32, RandomSource};
 
 use crate::clock::Instant;
 use crate::counter::{Counter, CounterError};

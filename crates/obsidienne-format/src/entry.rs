@@ -1,12 +1,12 @@
 //! Fichiers d'entrée (format §5.4) : en-tête en clair, corps chiffré sous
 //! la clé d'entrée EK ; enveloppe d'EK sous K_wrap (§5.3).
 
+use crate::crypto::aead::{self, NONCE_LEN, TAG_LEN};
+use crate::crypto::digest::{ct_eq, sha256};
+use crate::crypto::{Key32, RandomSource, SecretBytes};
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
-use onyx_crypto::aead::{self, NONCE_LEN, TAG_LEN};
-use onyx_crypto::digest::{ct_eq, sha256};
-use onyx_crypto::{Key32, RandomSource, SecretBytes};
 use zeroize::Zeroizing;
 
 use crate::catalogue::{EntryId, Kind, Record};

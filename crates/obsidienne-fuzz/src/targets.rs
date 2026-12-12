@@ -5,9 +5,9 @@
 //! - les prédicats de texte et de lien égalent leur référence ;
 //! - aucun cas ne panique, aucun Argon2id ne tourne sur des paramètres lus.
 
+use obsidienne_format::crypto::KdfParams;
 use obsidienne_format::limits::KDF_POLICY;
 use obsidienne_format::{Budget, FormatError, catalogue, check_rollback, entry, head, pad, text};
-use onyx_crypto::KdfParams;
 
 use crate::generate;
 use crate::mutate::mutate;
@@ -44,7 +44,7 @@ fn verdict<T>(result: &Result<T, FormatError>) -> Verdict {
 }
 
 /// Un coffre ordinaire valide et sa clé de session.
-fn ordinary(rng: &mut Rng) -> Result<(onyx_crypto::Key32, Vec<u8>), String> {
+fn ordinary(rng: &mut Rng) -> Result<(obsidienne_format::crypto::Key32, Vec<u8>), String> {
     let vsk = generate::key(rng);
     let created = head::create(&vsk, None, rng).map_err(|e| format!("create : {e:?}"))?;
     let keys = obsidienne_format::keys::derive(&created.vk, &created.header.vault_uuid)
@@ -211,7 +211,8 @@ fn entry_open(rng: &mut Rng) -> Result<Verdict, String> {
     mutate(rng, &mut mutated);
     // La moitié du temps, l'empreinte suit la mutation : c'est alors l'AEAD
     // et les liaisons qui doivent refuser.
-    record.digest = onyx_crypto::digest::sha256(if rng.one_in(2) { &mutated } else { &file });
+    record.digest =
+        obsidienne_format::crypto::digest::sha256(if rng.one_in(2) { &mutated } else { &file });
     let result = entry::open_entry(&mutated, &uuid, &record, &wrap, &mut Budget::new());
     match (&result, mutated == file) {
         (Ok(_), false) => Err("entrée mutée acceptée".into()),

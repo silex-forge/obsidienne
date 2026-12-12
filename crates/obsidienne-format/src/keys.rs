@@ -2,7 +2,7 @@
 //! dérivations à domaine séparé d'Onyx, chaque morceau d'IKM et de contexte
 //! encadré par sa longueur (`HKDF_O` du format, §3).
 
-use onyx_crypto::{CryptoError, Domain, Key32, hkdf_sha512};
+use crate::crypto::{CryptoError, Domain, Key32, hkdf_sha512};
 
 /// Domaine de VWK.
 pub const VWK: Domain = Domain::new(b"obsidienne.vwk.v1");

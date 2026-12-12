@@ -179,15 +179,14 @@ checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
 
 [[package]]
 name = "obsidienne-core"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "obsidienne-format",
- "onyx-crypto",
 ]
 
 [[package]]
 name = "obsidienne-format"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "onyx-crypto",
  "zeroize",
@@ -195,11 +194,10 @@ dependencies = [
 
 [[package]]
 name = "obsidienne-fuzz"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "hkdf",
  "obsidienne-format",
- "onyx-crypto",
  "sha2",
 ]
 

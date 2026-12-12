@@ -12,11 +12,11 @@
     clippy::cast_possible_truncation
 )]
 
+use obsidienne_format::crypto::{KdfParams, Key32, RandomError, RandomSource, SecretBytes};
 use obsidienne_format::{
     Budget, Catalogue, EntryBody, Field, FormatError, Kind, Link, Meta, Record, RollbackRecord,
     Settings, Text, Totp, TotpAlgorithm, catalogue, check_rollback, entry, head, pad, text,
 };
-use onyx_crypto::{KdfParams, Key32, RandomError, RandomSource, SecretBytes};
 
 /// Source déterministe : compteur passé dans SplitMix64 (pas cryptographique).
 struct TestRng(u64);
@@ -66,7 +66,7 @@ fn record(id: u8, rng: &mut TestRng, wrap: &Key32, uuid: &[u8; 16]) -> (Record, 
     let rec = Record {
         id: entry_id,
         version: 1,
-        digest: onyx_crypto::digest::sha256(&file),
+        digest: obsidienne_format::crypto::digest::sha256(&file),
         ek_nonce,
         ek_sealed,
         kind: Kind::Login,
@@ -598,7 +598,7 @@ fn reinforced_head_and_recovery() {
         Some(FormatError::Authentication)
     );
     // La clé de récupération n'est pas la sortie d'Argon2id de la phrase.
-    let r = onyx_crypto::argon::argon2id(
+    let r = obsidienne_format::crypto::argon::argon2id(
         &small(),
         PHRASE,
         &created.header.reinforced.as_ref().unwrap().salt,
@@ -800,7 +800,10 @@ fn rollback_table() {
     // Disposition rangée : LE64(génération) ‖ SHA-256(head) ‖ 8 octets nuls.
     let stored = r2.to_bytes();
     assert_eq!(stored[..8], 2u64.to_le_bytes());
-    assert_eq!(stored[8..40], onyx_crypto::digest::sha256(&g2));
+    assert_eq!(
+        stored[8..40],
+        obsidienne_format::crypto::digest::sha256(&g2)
+    );
     assert_eq!(stored[40..], [0; 8]);
     assert_eq!(
         check_rollback(Some(&r2), &g1).err(),
@@ -848,7 +851,7 @@ fn sealed_lengths_at_the_bounds() {
         file[80..84].copy_from_slice(&(plain as u32 + 16).to_le_bytes());
         file.resize(84 + plain + 16, 0);
         let mut r = rec.clone();
-        r.digest = onyx_crypto::digest::sha256(&file);
+        r.digest = obsidienne_format::crypto::digest::sha256(&file);
         let got = entry::open_entry(&file, &uuid, &r, &opened.keys.wrap, &mut Budget::new());
         assert_eq!(got.err(), Some(expected), "entrée, clair de {plain}");
     }
@@ -1019,7 +1022,7 @@ fn debug_and_display_hide_nothing_they_should_not() {
     assert_eq!(shown, "Text(18 octets)");
     assert_eq!(FormatError::BadMagic.to_string(), "BadMagic");
     assert_eq!(
-        FormatError::Crypto(onyx_crypto::CryptoError::Random).to_string(),
+        FormatError::Crypto(obsidienne_format::crypto::CryptoError::Random).to_string(),
         "Crypto(Random)"
     );
 }

@@ -4,8 +4,8 @@
 //! L'encodeur écrit puis **redécode** ce qu'il a écrit : les règles n'ont
 //! qu'une source, le décodeur, et tout ce qui s'encode se décode.
 
+use crate::crypto::SecretBytes;
 use alloc::vec::Vec;
-use onyx_crypto::SecretBytes;
 
 use crate::limits::{
     INACTIVITY_MAX, INACTIVITY_MIN, MAX_ENTRIES, MAX_LINKS, MAX_TAG, MAX_TAGS, MAX_TITLE,

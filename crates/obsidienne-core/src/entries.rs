@@ -9,11 +9,11 @@
 
 use core::mem;
 
+use obsidienne_format::crypto::digest::sha256;
+use obsidienne_format::crypto::{CryptoError, Key32, RandomSource, rng};
 use obsidienne_format::{
     Budget, EntryBody, EntryId, FormatError, Kind, Meta, Record, entry, limits,
 };
-use onyx_crypto::digest::sha256;
-use onyx_crypto::{CryptoError, Key32, RandomSource, rng};
 
 use crate::clock::Instant;
 use crate::counter::Counter;

@@ -9,6 +9,7 @@ extern crate alloc;
 
 mod budget;
 pub mod catalogue;
+pub mod crypto;
 pub mod entry;
 mod error;
 pub mod head;

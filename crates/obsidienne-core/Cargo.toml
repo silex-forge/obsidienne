@@ -9,7 +9,6 @@ publish.workspace = true
 
 [dependencies]
 obsidienne-format = { path = "../obsidienne-format" }
-onyx-crypto.workspace = true
 
 [lints]
 workspace = true

@@ -10,8 +10,8 @@ use obsidienne_core::counter::{Counter, CounterError, MemCounter};
 use obsidienne_core::store::{Crash, FileName, MemStore, Store, StoreError};
 use obsidienne_core::ticket::MemTickets;
 use obsidienne_core::vault::{Locked, VaultError};
+use obsidienne_format::crypto::CryptoError;
 use obsidienne_format::{FormatError, RollbackRecord, Settings, check_rollback, limits};
-use onyx_crypto::CryptoError;
 
 fn record_of(head: &[u8]) -> RollbackRecord {
     // Sans état rangé, seule la génération 1 est acceptée ; un état rangé à

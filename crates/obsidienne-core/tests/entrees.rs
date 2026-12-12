@@ -22,11 +22,11 @@ use obsidienne_core::entries::EntryDraft;
 use obsidienne_core::store::{FileName, MemStore, Store, StoreError};
 use obsidienne_core::ticket::{Action, MemTickets, ReauthTicket};
 use obsidienne_core::vault::{Locked, Unsettled, VaultError};
+use obsidienne_format::crypto::{CryptoError, RandomSource, SecretBytes};
 use obsidienne_format::{
     Catalogue, EntryBody, EntryId, FormatError, Kind, Link, Record, Settings, Text, check_rollback,
     entry, head, keys, limits,
 };
-use onyx_crypto::{CryptoError, RandomSource, SecretBytes};
 
 fn file(id: EntryId, version: u64) -> FileName {
     FileName::Entry { id, version }

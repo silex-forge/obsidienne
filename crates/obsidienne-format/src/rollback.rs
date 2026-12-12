@@ -1,7 +1,7 @@
 //! Anti-retour arrière (format §7) : `(génération, SHA-256 de head)` rangé
 //! hors du fichier, chez `accountd` (exigence X2).
 
-use onyx_crypto::digest::{ct_eq, sha256};
+use crate::crypto::digest::{ct_eq, sha256};
 
 use crate::{FormatError, head};
 

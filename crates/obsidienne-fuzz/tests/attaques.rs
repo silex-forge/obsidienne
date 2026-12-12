@@ -71,9 +71,9 @@ fn attaque_v12_entree_ancienne() {
     let uuid = opened.header.vault_uuid;
     let mut record = opened.catalogue.records[0].clone();
     let mut rng = Rng::new(5);
-    let ek = onyx_crypto::Key32::random(&mut rng).unwrap();
+    let ek = obsidienne_format::crypto::Key32::random(&mut rng).unwrap();
     let body = obsidienne_format::EntryBody {
-        password: Some(onyx_crypto::SecretBytes::copy_of(
+        password: Some(obsidienne_format::crypto::SecretBytes::copy_of(
             b"nouveau mot de passe de test",
         )),
         ..Default::default()
@@ -82,7 +82,7 @@ fn attaque_v12_entree_ancienne() {
     let (n, s) =
         entry::wrap_entry_key(&opened.keys.wrap, &uuid, &record.id, 2, &ek, &mut rng).unwrap();
     record.version = 2;
-    record.digest = onyx_crypto::digest::sha256(&v2);
+    record.digest = obsidienne_format::crypto::digest::sha256(&v2);
     record.ek_nonce = n;
     record.ek_sealed = s;
     let mut budget = Budget::new();
@@ -94,7 +94,7 @@ fn attaque_v12_entree_ancienne() {
     // Même si l'empreinte suivait (catalogue lui-même altéré), la version
     // écrite dans le fichier trahit l'ancienne entrée.
     let mut forged = record.clone();
-    forged.digest = onyx_crypto::digest::sha256(&v.files[0]);
+    forged.digest = obsidienne_format::crypto::digest::sha256(&v.files[0]);
     assert_eq!(
         entry::open_entry(&v.files[0], &uuid, &forged, &opened.keys.wrap, &mut budget).err(),
         Some(FormatError::WrongEntry)
@@ -236,7 +236,7 @@ fn attaque_v16_entree_echangee_cle_deplacee_autre_coffre() {
         Some(FormatError::DigestMismatch)
     );
     let mut a2 = a.clone();
-    a2.digest = onyx_crypto::digest::sha256(&other.files[0]);
+    a2.digest = obsidienne_format::crypto::digest::sha256(&other.files[0]);
     assert_eq!(
         entry::open_entry(&other.files[0], &uuid, &a2, wrap, &mut budget).err(),
         Some(FormatError::WrongVault)
@@ -259,7 +259,7 @@ fn attaque_v17_corps_substitue() {
         Some(FormatError::DigestMismatch)
     );
     let mut forged = a.clone();
-    forged.digest = onyx_crypto::digest::sha256(&grafted);
+    forged.digest = obsidienne_format::crypto::digest::sha256(&grafted);
     assert_eq!(
         entry::open_entry(&grafted, &uuid, &forged, &opened.keys.wrap, &mut budget).err(),
         Some(FormatError::Authentication)

@@ -17,12 +17,12 @@ use obsidienne_core::entries::EntryDraft;
 use obsidienne_core::store::{FileName, MemStore, Store, StoreError};
 use obsidienne_core::ticket::{Action, MemTickets};
 use obsidienne_core::vault::{Locked, Open, VaultError};
+use obsidienne_format::crypto::digest::sha256;
+use obsidienne_format::crypto::{Key32, RandomError, RandomSource, SecretBytes};
 use obsidienne_format::{
     Catalogue, EntryBody, EntryId, Kind, Meta, Record, RollbackRecord, Settings, Text, entry, head,
     keys,
 };
-use onyx_crypto::digest::sha256;
-use onyx_crypto::{Key32, RandomError, RandomSource, SecretBytes};
 
 /// Source déterministe : compteur passé dans SplitMix64 (pas cryptographique).
 pub struct TestRng(pub u64);

@@ -8,10 +8,10 @@
 use std::process::ExitCode;
 use std::time::Instant;
 
+use obsidienne_format::crypto::{KdfParams, Key32, SecretBytes, argon};
 use obsidienne_format::{Budget, Catalogue, EntryBody, Settings, entry, head};
 use obsidienne_fuzz::generate;
 use obsidienne_fuzz::rng::Rng;
-use onyx_crypto::{KdfParams, Key32, SecretBytes, argon};
 
 fn argon2(m_kib: u32) -> Result<String, String> {
     let params = KdfParams::new(m_kib, 3, 4).map_err(|e| format!("{e:?}"))?;
@@ -60,7 +60,7 @@ fn opening(n: usize) -> Result<String, String> {
         let (nonce, sealed) =
             entry::wrap_entry_key(&keys.wrap, &uuid, &rec.id, rec.version, &ek, &mut rng)
                 .map_err(err)?;
-        rec.digest = onyx_crypto::digest::sha256(&file);
+        rec.digest = obsidienne_format::crypto::digest::sha256(&file);
         rec.ek_nonce = nonce;
         rec.ek_sealed = sealed;
         records.push(rec);

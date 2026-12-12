@@ -13,7 +13,7 @@ use alloc::vec::Vec;
 use core::fmt;
 
 use obsidienne_format::EntryId;
-use onyx_crypto::digest::ct_eq;
+use obsidienne_format::crypto::digest::ct_eq;
 
 use crate::clock::Instant;
 

@@ -3,6 +3,26 @@
 Chaque version a son entrée, la plus récente en tête. Format :
 `## X.Y.Z — AAAA-MM-JJ · « titre »`.
 
+## 0.2.7 — 2026-12-12 · « Une seule porte vers Onyx »
+
+Onyx est en cours de correction après sa seconde relecture (sel de HKDF
+encadré, paramètres d'Argon2id vérifiés par construction, tirages par un
+générateur interne) : ses octets dérivés changeront encore, et son
+interface aussi. Obsidienne s'y prépare sans rien changer à son
+comportement.
+
+- `obsidienne_format::crypto` : seul module qui nomme `onyx_crypto`. Le
+  format, le moteur, le banc de fuzzing et tous les tests passent par lui ;
+  `obsidienne-core` et `obsidienne-fuzz` ne dépendent plus d'Onyx
+  directement. Ce que le module ne réexporte pas n'est pas employé.
+- `check.sh`, nouvelle étape « Onyx derrière un seul module » : un autre
+  fichier Rust qui nomme `onyx_crypto`, ou une autre crate qui en dépend,
+  est un échec.
+- Spécification (format §9) : les vecteurs et les coffres de test ne sont
+  pas des octets stables ; ils seront réengendrés à la prochaine révision
+  d'Onyx. Le jalon O.2 ne sera clos que sur la révision corrigée.
+- Octets, vecteurs et tests inchangés.
+
 ## 0.2.6 — 2026-12-12 · « La porte, encore »
 
 Trois défauts de la porte de qualité, trouvés en la relisant, corrigés et

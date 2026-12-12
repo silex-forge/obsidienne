@@ -13,9 +13,9 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+use obsidienne_format::crypto::{Domain, KdfParams, Key32, argon, hkdf_sha512};
 use obsidienne_format::keys;
 use obsidienne_fuzz::fixtures;
-use onyx_crypto::{Domain, KdfParams, Key32, argon, hkdf_sha512};
 
 fn folder() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/vecteurs")
