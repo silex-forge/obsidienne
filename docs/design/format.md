@@ -431,9 +431,10 @@ d'`accountd`.
 
 ## 8. Écriture
 
-1. Écrire chaque nouveau fichier d'entrée, puis le synchroniser.
+1. Écrire chaque nouveau fichier d'entrée.
 2. Écrire `head.new` complet (génération + 1, enveloppes de VK recopiées, catalogue
-   rescellé sous un nouveau nonce), le synchroniser.
+   rescellé sous un nouveau nonce), puis synchroniser le tout (une seule
+   synchronisation couvre le fichier d'entrée et `head.new`).
 3. `rename(head.new, head)` remplaçant (atomique dans Ardoise), puis
    synchroniser le renommage.
 4. Ranger `(génération, empreinte)` chez `accountd`.
@@ -449,6 +450,20 @@ le coffre se refuserait lui-même (`Rollback`). Dans l'autre sens, un `head`
 en avance sur le compteur est accepté et rattrapé (§7). Un `head.new` trouvé
 au début d'une écriture est le reste d'une écriture coupée : il est effacé.
 La création suit les étapes 2 à 4, avec la génération 1.
+
+Tout est préparé et vérifié en mémoire avant l'étape 1 (un catalogue que le
+format refuserait n'écrit rien). Un échec avant le renommage laisse
+l'ancienne génération ; un fichier d'entrée ou un `head.new` restés d'une
+écriture coupée, que personne ne cite, sont remplacés par l'écriture
+suivante du même nom. Après le renommage, le moteur adopte la nouvelle
+génération, et un échec se dit autrement (`Unsettled`) : synchronisation du
+renommage refusée (`NotDurable` : le compteur n'est pas avancé et l'ancien
+fichier d'entrée n'est pas effacé, car une panne peut encore rendre le
+`head` qui le cite), ou compteur injoignable (`CounterBehind`). L'étape 5
+est faite au mieux : son échec n'est pas une erreur, l'ouverture suivante
+ramasse le reste. Modifier une entrée lui donne toujours une **nouvelle**
+clé d'entrée et la version suivante ; un fichier d'entrée n'est jamais
+réécrit.
 
 ## 9. Vecteurs de test
 

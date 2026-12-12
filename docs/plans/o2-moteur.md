@@ -137,6 +137,18 @@ pub fn uniform_below(bound: u32, rng: &mut dyn RandomSource) -> Result<u32, GenE
 |---|---|---|
 | 1. Stockage et compteur simulés | 0.2.3 | fait : `store` (noms typés et analysés strictement, lecture et liste bornées par l'appelant), `MemStore` (coupure après la n-ième opération qui modifie ; état après panne : tout gardé, tout perdu depuis la dernière synchronisation, ou contenus non synchronisés tronqués), `counter` (`MemCounter`, panne simulée) |
 | 2. Créer et ouvrir | 0.2.4 | fait : `vault` (`Locked`, `Open`), création d'un coffre vide, verrouillage, réouverture ; mauvaise clé → `Format(Authentication)` et `Locked` rendu intact ; `Rollback`, `Forked`, `CounterMissing` à travers le moteur ; compteur avancé seulement après authentification ; création coupée à chaque opération : pas de coffre, ou le coffre entier |
+| 3. Entrées | 0.2.5 | fait : `entries` (`EntryDraft`, `upsert`, `delete`, `reveal`, `records`), `ticket` (`ReauthTicket`, `Action`, `TicketVerifier`, `MemTickets`), `clock` (`Instant`) ; version + 1 et nouvelle EK à chaque modification, ancien fichier effacé après la mise en place de `head` ; `delete` et `reveal` sur ticket ; modèle `BTreeMap` sur 10 000 suites à graine fixe |
+
+Écarts, tâche 3 : le vérificateur de tickets est un troisième paramètre du
+coffre (`Locked<S, C, T>`) ; `upsert` prend l'heure UTC (dates de
+l'enregistrement) et pas d'instant ; `delete` prend l'aléa (le catalogue est
+rescellé sous un nouveau nonce) ; `reveal` rend un `EntryBody`, écrit dès
+cette tâche parce que le modèle doit relire les secrets ; `list` est
+`records()`, la tranche des enregistrements (tout sauf les secrets) ; un
+ticket est lié à l'action **et** à l'entrée (`Action::Delete(id)`) ;
+`upsert` ne change pas les liens d'une entrée existante
+(`ReauthRequired` : ce sera `bind`, tâche 7) ; une écriture en place mais
+sans garantie rend `Unsettled(NotDurable | CounterBehind)`.
 
 Écarts aux signatures indicatives, tâche 2 : `VaultError` enveloppe les
 refus du format, du stockage et du compteur (`Format(Authentication)`,

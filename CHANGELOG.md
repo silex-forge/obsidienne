@@ -3,6 +3,41 @@
 Chaque version a son entrée, la plus récente en tête. Format :
 `## X.Y.Z — AAAA-MM-JJ · « titre »`.
 
+## 0.2.5 — 2026-12-12 · « Les entrées »
+
+Jalon O.2, tâche 3 : créer, modifier, révéler et supprimer une entrée.
+
+- `obsidienne-core::entries` : `Open::upsert` crée une entrée (version 1,
+  identifiant et clé d'entrée tirés de l'aléa) ou en écrit la version
+  suivante, toujours sous une **nouvelle** clé d'entrée ; l'ancien fichier
+  est effacé une fois le nouveau `head` en place. Liens et étiquettes sont
+  triés et dédoublonnés. `Open::delete` et `Open::reveal` exigent un ticket.
+  `Open::records` rend les enregistrements (tout sauf les secrets).
+- `obsidienne-core::ticket` : `ReauthTicket` (opaque, ni `Clone` ni `Copy`,
+  consommé par l'appel), `Action` (`Reveal(id)`, `Delete(id)` : le ticket est
+  lié à l'action et à l'entrée), `TicketVerifier` (`accountd` sur Silex),
+  `MemTickets` pour les tests (usage unique, 30 s, refus qui consomme). Tout
+  refus du vérificateur est `ReauthRequired`, sans en dire la raison.
+- Modifier une entrée ne change pas ses liens (`ReauthRequired`) : ils
+  décident à qui le secret peut être remis, et les changer sera `bind`.
+- Écriture : tout est préparé et vérifié en mémoire avant la première
+  opération (un catalogue de 4 097 entrées, un mot de passe trop long, un
+  aléa refusé n'écrivent rien) ; un échec avant le renommage laisse
+  l'ancienne génération dans le dossier comme dans le moteur, et la même
+  écriture reprise passe (les restes sont remplacés) ; après le renommage,
+  `Unsettled(NotDurable)` ou `Unsettled(CounterBehind)` dit ce qui manque,
+  et l'écriture suivante le rattrape. Une seule synchronisation couvre le
+  fichier d'entrée et `head.new` (format §8 mis à jour).
+- `obsidienne-core::clock` : `Instant`, monotone, donné par l'appelant.
+- Propriété : 10 000 suites d'opérations à graine fixe (créer, modifier,
+  supprimer, verrouiller et rouvrir) comparées à un modèle `BTreeMap` :
+  mêmes entrées, versions, dates et secrets, et un dossier qui ne contient
+  que ce que le catalogue cite.
+- Le vérificateur de tickets est un paramètre du coffre :
+  `Locked<S, C, T>`, `Open<S, C, T>`.
+- Mutations sur `vault`, `entries`, `ticket` et `clock` : 55 mutants, 30
+  tués, 25 non viables, aucun survivant.
+
 ## 0.2.4 — 2026-12-12 · « La serrure »
 
 Jalon O.2, tâche 2 : créer, verrouiller et rouvrir un coffre.

@@ -8,6 +8,7 @@ mod commun;
 use commun::{NoRng, TestRng, fresh, head_at, store_with, vsk};
 use obsidienne_core::counter::{Counter, CounterError, MemCounter};
 use obsidienne_core::store::{Crash, FileName, MemStore, Store, StoreError};
+use obsidienne_core::ticket::MemTickets;
 use obsidienne_core::vault::{Locked, VaultError};
 use obsidienne_format::{FormatError, RollbackRecord, Settings, check_rollback, limits};
 use onyx_crypto::CryptoError;
@@ -59,7 +60,7 @@ fn opening_counts_the_entries_of_the_catalogue() {
     let (head, name, file) = commun::head_with_note(4);
     let mut store = store_with(&head);
     store.write_new(&name, &file).unwrap();
-    let open = Locked::new(store, MemCounter::new())
+    let open = Locked::new(store, MemCounter::new(), MemTickets::new())
         .open(vsk(0), None)
         .unwrap();
     assert_eq!(open.len(), 1);
@@ -98,14 +99,14 @@ fn wrong_vsk_is_refused_and_locked_comes_back_intact() {
 #[test]
 fn counter_missing_on_a_later_generation() {
     let head = head_at(2, 7);
-    let locked = Locked::new(store_with(&head), MemCounter::new());
+    let locked = Locked::new(store_with(&head), MemCounter::new(), MemTickets::new());
     let (locked, error) = locked.open(vsk(0), None).unwrap_err();
     assert_eq!(error, VaultError::Format(FormatError::CounterMissing));
     assert_eq!(locked.counter().load().unwrap(), None);
 
     // À la génération 1, l'absence d'état est acceptée, et l'état est rangé.
     let head = head_at(1, 7);
-    let open = Locked::new(store_with(&head), MemCounter::new())
+    let open = Locked::new(store_with(&head), MemCounter::new(), MemTickets::new())
         .open(vsk(0), None)
         .unwrap();
     assert_eq!(open.counter().load().unwrap(), Some(record_of(&head)));
@@ -116,7 +117,7 @@ fn attaque_v12_ancien_head_refuse() {
     // Le compteur connaît la génération 3 ; le dossier est ramené à la 2.
     let (old, new) = (head_at(2, 7), head_at(3, 7));
     let counter = counter_with(&record_of(&new));
-    let (locked, error) = Locked::new(store_with(&old), counter)
+    let (locked, error) = Locked::new(store_with(&old), counter, MemTickets::new())
         .open(vsk(0), None)
         .unwrap_err();
     assert_eq!(error, VaultError::Format(FormatError::Rollback));
@@ -127,9 +128,13 @@ fn attaque_v12_ancien_head_refuse() {
 fn attaque_v12_head_de_meme_generation_refuse() {
     // Même génération, autres octets (catalogue rescellé) : bifurcation.
     let (known, other) = (head_at(3, 7), head_at(3, 8));
-    let (locked, error) = Locked::new(store_with(&other), counter_with(&record_of(&known)))
-        .open(vsk(0), None)
-        .unwrap_err();
+    let (locked, error) = Locked::new(
+        store_with(&other),
+        counter_with(&record_of(&known)),
+        MemTickets::new(),
+    )
+    .open(vsk(0), None)
+    .unwrap_err();
     assert_eq!(error, VaultError::Format(FormatError::Forked));
     assert_eq!(locked.counter().load().unwrap(), Some(record_of(&known)));
 }
@@ -141,7 +146,7 @@ fn counter_catches_up_only_after_authentication() {
 
     // Un `head` plus récent mais que la clé n'ouvre pas n'avance pas le
     // compteur : qui écrit dans le dossier ne peut pas le pousser.
-    let locked = Locked::new(store_with(&new), counter);
+    let locked = Locked::new(store_with(&new), counter, MemTickets::new());
     let (locked, error) = locked.open(vsk(9), None).unwrap_err();
     assert_eq!(error, VaultError::Format(FormatError::Authentication));
     assert_eq!(locked.counter().load().unwrap(), Some(record_of(&old)));
@@ -155,18 +160,20 @@ fn counter_catches_up_only_after_authentication() {
 #[test]
 fn counter_failure_refuses_the_opening() {
     let locked = fresh(1).lock();
-    let (store, mut counter) = locked.into_parts();
+    let (store, mut counter, _) = locked.into_parts();
     counter.fail(true);
-    let (locked, error) = Locked::new(store, counter).open(vsk(0), None).unwrap_err();
+    let (locked, error) = Locked::new(store, counter, MemTickets::new())
+        .open(vsk(0), None)
+        .unwrap_err();
     assert_eq!(error, VaultError::Counter(CounterError));
 
     // Un compteur qui lit mais ne range pas : l'ouverture qui devait ranger
     // échoue aussi.
-    let (_, counter) = locked.into_parts();
+    let (_, counter, _) = locked.into_parts();
     let head = head_at(1, 7);
     let mut counter = WriteFails(counter);
     counter.0.fail(false);
-    let (_, error) = Locked::new(store_with(&head), counter)
+    let (_, error) = Locked::new(store_with(&head), counter, MemTickets::new())
         .open(vsk(0), None)
         .unwrap_err();
     assert_eq!(error, VaultError::Counter(CounterError));
@@ -187,7 +194,7 @@ impl Counter for WriteFails {
 
 #[test]
 fn opening_needs_a_head_within_bounds() {
-    let (_, error) = Locked::new(MemStore::new(), MemCounter::new())
+    let (_, error) = Locked::new(MemStore::new(), MemCounter::new(), MemTickets::new())
         .open(vsk(0), None)
         .unwrap_err();
     assert_eq!(error, VaultError::Store(StoreError::NotFound));
@@ -196,7 +203,7 @@ fn opening_needs_a_head_within_bounds() {
     let mut store = MemStore::new();
     let huge = vec![0u8; limits::MAX_HEAD_FILE + 1];
     store.write_new(&FileName::Head, &huge).unwrap();
-    let (_, error) = Locked::new(store, MemCounter::new())
+    let (_, error) = Locked::new(store, MemCounter::new(), MemTickets::new())
         .open(vsk(0), None)
         .unwrap_err();
     assert_eq!(error, VaultError::Store(StoreError::TooLarge));
@@ -206,7 +213,7 @@ fn opening_needs_a_head_within_bounds() {
     store
         .write_new(&FileName::Head, &huge[..limits::MAX_HEAD_FILE])
         .unwrap();
-    let (_, error) = Locked::new(store, MemCounter::new())
+    let (_, error) = Locked::new(store, MemCounter::new(), MemTickets::new())
         .open(vsk(0), None)
         .unwrap_err();
     assert_eq!(error, VaultError::Format(FormatError::BadMagic));
@@ -226,7 +233,7 @@ fn head_bounds_follow_the_format() {
 
 #[test]
 fn create_refuses_an_existing_vault() {
-    let (mut store, counter) = fresh(1).lock().into_parts();
+    let (mut store, counter, _) = fresh(1).lock().into_parts();
     let head = store.read(&FileName::Head, 4096).unwrap();
     let operations = store.operations();
 
@@ -254,7 +261,7 @@ fn create_refuses_an_existing_vault() {
 
 /// Crée dans le dossier emprunté : le test le garde après un échec.
 fn create_in(store: &mut MemStore, counter: MemCounter) -> Result<(), VaultError> {
-    Locked::create(store, counter, vsk(0), &mut TestRng(3)).map(|_| ())
+    Locked::create(store, counter, MemTickets::new(), vsk(0), &mut TestRng(3)).map(|_| ())
 }
 
 #[test]
@@ -275,7 +282,14 @@ fn create_reports_storage_counter_and_random_failures() {
         VaultError::Counter(CounterError)
     );
 
-    let error = Locked::create(MemStore::new(), MemCounter::new(), vsk(0), &mut NoRng).unwrap_err();
+    let error = Locked::create(
+        MemStore::new(),
+        MemCounter::new(),
+        MemTickets::new(),
+        vsk(0),
+        &mut NoRng,
+    )
+    .unwrap_err();
     assert_eq!(
         error,
         VaultError::Format(FormatError::Crypto(CryptoError::Random))
@@ -304,13 +318,20 @@ fn creation_cut_anywhere_leaves_no_vault_or_a_whole_one() {
         let mut store = MemStore::new();
         store.cut_after(cut);
         let mut counter = MemCounter::new();
-        let error = Locked::create(&mut store, &mut counter, vsk(0), &mut TestRng(3)).unwrap_err();
+        let error = Locked::create(
+            &mut store,
+            &mut counter,
+            MemTickets::new(),
+            vsk(0),
+            &mut TestRng(3),
+        )
+        .unwrap_err();
         assert_eq!(error, VaultError::Store(StoreError::Io), "{cut}");
         // Le compteur n'est rangé qu'une fois `head` durable.
         assert_eq!(counter.load().unwrap(), None);
         for crash in [Crash::Kept, Crash::Lost, Crash::Torn] {
             let mut after = store.after_crash(crash);
-            let opened = Locked::new(&mut after, MemCounter::new())
+            let opened = Locked::new(&mut after, MemCounter::new(), MemTickets::new())
                 .open(vsk(0), None)
                 .map(|open| (open.is_empty(), open.generation()))
                 .map_err(|(_, error)| error);

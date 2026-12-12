@@ -10,6 +10,9 @@
 
 extern crate alloc;
 
+pub mod clock;
 pub mod counter;
+pub mod entries;
 pub mod store;
+pub mod ticket;
 pub mod vault;
